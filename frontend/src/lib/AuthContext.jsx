@@ -34,25 +34,42 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  // Direct login (demo accounts — returns token immediately)
   const login = useCallback(async (email, password) => {
-    try {
-      const res = await authAPI.login(email, password);
+    const res = await authAPI.login(email, password);
+    const data = res.data;
 
-      console.log("LOGIN RESPONSE:", res.data); // 🔥 debug
-
-      const { access_token, user } = res.data;
-
-      localStorage.setItem('nexgen_token', access_token);
-      localStorage.setItem('nexgen_user', JSON.stringify(user));
-
-      setUser(user);
-
-      return user;
-
-    } catch (err) {
-      console.error("LOGIN ERROR:", err.response?.data || err.message);
-      throw err; // 🔥 IMPORTANT
+    // If OTP is required, return the flag (don't store token yet)
+    if (data.otp_required) {
+      return { otp_required: true, email: data.email };
     }
+
+    // Direct login (demo accounts)
+    const { access_token, user } = data;
+    localStorage.setItem('nexgen_token', access_token);
+    localStorage.setItem('nexgen_user', JSON.stringify(user));
+    setUser(user);
+    return user;
+  }, []);
+
+  // Complete login with OTP (2FA step 2)
+  const loginWithOTP = useCallback(async (email, code) => {
+    const res = await authAPI.loginVerify(email, code);
+    const { access_token, user } = res.data;
+    localStorage.setItem('nexgen_token', access_token);
+    localStorage.setItem('nexgen_user', JSON.stringify(user));
+    setUser(user);
+    return user;
+  }, []);
+
+  // Complete registration with OTP verification
+  const verifyAndLogin = useCallback(async (email, code) => {
+    const res = await authAPI.verifyOTP(email, code);
+    const { access_token, user } = res.data;
+    localStorage.setItem('nexgen_token', access_token);
+    localStorage.setItem('nexgen_user', JSON.stringify(user));
+    setUser(user);
+    return user;
   }, []);
 
   const logout = useCallback(() => {
@@ -62,7 +79,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading, isAdmin: user?.role === 'admin' }}>
+    <AuthContext.Provider value={{
+      user, login, loginWithOTP, verifyAndLogin, logout, loading,
+      isAdmin: user?.role === 'admin'
+    }}>
       {children}
     </AuthContext.Provider>
   );

@@ -15,6 +15,7 @@ from engines.explainable import explain
 from engines.predictive import update_sequence, predict_next
 from engines.attack_graph import update_graph
 from websocket_manager import broadcast_log, broadcast_alert
+from utils.email_service import trigger_alert_email
 
 
 def _doc_to_dict(doc) -> dict:
@@ -94,6 +95,7 @@ async def process_log(source: str, fmt: str, payload, source_ip: Optional[str], 
         alert_doc["id"] = str(alert_result.inserted_id)
         alert_doc.pop("_id", None)
         await broadcast_alert(alert_doc)
+        trigger_alert_email(alert_doc)
 
     # 11. Broadcast log
     broadcast_payload = {k: v for k, v in log_doc.items() if k != "_id"}

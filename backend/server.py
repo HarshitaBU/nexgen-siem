@@ -16,7 +16,7 @@ from auth import seed_default_users, get_current_user
 from websocket_manager import manager
 from simulator import start_simulator, stop_simulator, is_running
 
-from routers import auth_router, logs_router, alerts_router, reports_router, copilot_router, graph_router
+from routers import auth_router, logs_router, alerts_router, reports_router, copilot_router, graph_router, predictive_router
 
 
 # ──────────────────────────── Lifespan ────────────────────────────
@@ -63,6 +63,7 @@ app.include_router(alerts_router.router)
 app.include_router(reports_router.router)
 app.include_router(copilot_router.router)
 app.include_router(graph_router.router)
+app.include_router(predictive_router.router)
 
 
 # ──────────────────────────── WebSocket ────────────────────────────

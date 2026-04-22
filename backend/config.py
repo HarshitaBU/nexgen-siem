@@ -14,8 +14,11 @@ class Settings(BaseSettings):
     user_email: str = "analyst@siem.local"
     user_password: str = "Analyst@123"
     anthropic_api_key: Optional[str] = None
+    gemini_api_key: Optional[str] = None
     frontend_url: str = "http://localhost:5173"
     threat_intel_api_key: str = "mock-key"
+    smtp_email: Optional[str] = None
+    smtp_password: Optional[str] = None
 
     class Config:
         env_file = ".env"

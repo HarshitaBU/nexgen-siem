@@ -1,15 +1,11 @@
 """
 AI Security Copilot Engine
 Answers natural language security questions with context-aware recommended actions.
+Now powered by Google Gemini AI.
 """
 from typing import Optional, List, Dict, Any
 from config import settings
-
-try:
-    import anthropic
-    _anthropic_available = True
-except ImportError:
-    _anthropic_available = False
+from engines.gemini_service import gemini_ask
 
 RULE_RESPONSES = {
     "brute force": {
@@ -96,60 +92,8 @@ def _rule_based_response(question: str, context: Optional[Dict] = None) -> dict:
     }
 
 
-async def _llm_response(question: str, context: Optional[Dict], system_stats: Dict) -> Optional[dict]:
-    """Use Claude for contextual security advice."""
-    if not _anthropic_available or not settings.anthropic_api_key or settings.anthropic_api_key.startswith("your-"):
-        return None
-
-    try:
-        client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
-        ctx_str = ""
-        if context:
-            ctx_str = f"\nContext: {context}"
-        stats_str = f"\nSystem stats: {system_stats}"
-
-        prompt = f"""You are an expert AI Security Copilot for a SIEM system. Answer the analyst's question concisely.
-
-Question: {question}{ctx_str}{stats_str}
-
-Respond with:
-1. A direct 2-sentence answer
-2. 3-5 specific actionable steps
-
-Format: 
-ANSWER: <your answer>
-ACTIONS:
-- <action 1>
-- <action 2>
-- <action 3>"""
-
-        message = await client.messages.create(
-            model="claude-sonnet-4-5",
-            max_tokens=300,
-            messages=[{"role": "user", "content": prompt}],
-        )
-        text = message.content[0].text.strip()
-        lines = text.split("\n")
-        answer = ""
-        actions = []
-        in_actions = False
-        for line in lines:
-            if line.startswith("ANSWER:"):
-                answer = line.replace("ANSWER:", "").strip()
-            elif line.startswith("ACTIONS:"):
-                in_actions = True
-            elif in_actions and line.strip().startswith("-"):
-                actions.append(line.strip().lstrip("- "))
-
-        if answer:
-            return {"answer": answer, "actions": actions, "confidence": 0.92}
-        return None
-    except Exception:
-        return None
-
-
-async def ask(question: str, context: Optional[Dict], db) -> dict:
-    """Process a copilot question and return recommendations."""
+async def ask(question: str, context: Optional[Any], db) -> dict:
+    """Process a copilot question and return recommendations. Uses Gemini AI as primary."""
     # Get system stats for context
     system_stats = {}
     try:
@@ -161,15 +105,16 @@ async def ask(question: str, context: Optional[Dict], db) -> dict:
             "open_alerts": open_alerts,
             "critical_alerts": critical_alerts,
         }
-        if context:
+        if isinstance(context, dict):
             context["high_risk_alerts"] = critical_alerts
     except Exception:
         pass
 
-    # Try LLM first
-    llm_resp = await _llm_response(question, context, system_stats)
-    if llm_resp:
-        return llm_resp
+    # Try Gemini AI first
+    gemini_resp = await gemini_ask(question, context, system_stats)
+    if gemini_resp:
+        return gemini_resp
 
     # Fallback to rule-based
-    return _rule_based_response(question, context)
+    return _rule_based_response(question, context if isinstance(context, dict) else None)
+

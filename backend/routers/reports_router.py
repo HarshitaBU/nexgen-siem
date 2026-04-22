@@ -1,7 +1,10 @@
 from datetime import datetime, timedelta
 from typing import Optional, List
+import io
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from bson import ObjectId
+from docx import Document
 
 from auth import get_current_user
 from db import get_db
@@ -18,6 +21,63 @@ def _serialize(doc: dict) -> dict:
     if "created_at" in doc and isinstance(doc["created_at"], datetime):
         doc["created_at"] = doc["created_at"].isoformat()
     return doc
+
+
+def format_human_readable_report(report_data: dict) -> str:
+    """Converts a JSON report dictionary into a human-readable structured format."""
+    title = report_data.get("title", "Incident Report")
+    summary = report_data.get("summary", "No summary available.")
+    
+    timeline_items = report_data.get("timeline", [])
+    if timeline_items:
+        timeline_str = "\n".join([
+            f"  * {t.get('time', 'Unknown Time')} | {t.get('event', 'Unknown Event')} "
+            f"(Severity: {t.get('severity', 'N/A').upper()})"
+            for t in timeline_items
+        ])
+    else:
+        timeline_str = "  * No timeline events recorded."
+
+    severity = str(report_data.get("severity", "Unknown")).upper()
+    risk_score = report_data.get("risk_score", 0.0)
+    risk_explanation = (
+        f"This incident poses a {severity} severity risk with a score of {risk_score}/100. "
+        f"Immediate mitigation efforts and attention should be scaled according to this risk level."
+    )
+
+    affected_entities = report_data.get("affected_entities", [])
+    if affected_entities:
+        affected_str = "\n".join([f"  * {entity}" for entity in affected_entities])
+    else:
+        affected_str = "  * No specific users or IPs identified."
+
+    recommendations = report_data.get("recommendations", [])
+    if recommendations:
+        recs_str = "\n".join([f"  * {rec}" for rec in recommendations])
+    else:
+        recs_str = "  * No specific recommendations available."
+
+    return f"""# {title}
+
+## SUMMARY
+{summary}
+
+## TIMELINE
+{timeline_str}
+
+## SEVERITY ANALYSIS
+* Overall Severity: {severity}
+* Peak Risk Score: {risk_score}
+
+## RISK EXPLANATION
+{risk_explanation}
+
+## AFFECTED USERS / IPs
+{affected_str}
+
+## RECOMMENDATIONS
+{recs_str}
+"""
 
 
 @router.post("/generate", status_code=201)
@@ -85,7 +145,82 @@ async def get_report(report_id: str, _=Depends(get_current_user)):
         raise HTTPException(status_code=400, detail="Invalid report ID")
     if not doc:
         raise HTTPException(status_code=404, detail="Report not found")
-    return _serialize(doc)
+    
+    serialized_doc = _serialize(doc)
+    # Inject formatted text into the response while keeping the original JSON structure
+    serialized_doc["formatted_report"] = format_human_readable_report(serialized_doc)
+    return serialized_doc
+
+
+@router.get("/download/{report_id}")
+async def download_report_docx(report_id: str, _=Depends(get_current_user)):
+    db = get_db()
+    try:
+        doc_data = await db.reports.find_one({"_id": ObjectId(report_id)})
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid report ID")
+    if not doc_data:
+        raise HTTPException(status_code=404, detail="Report not found")
+        
+    report = _serialize(doc_data)
+    
+    document = Document()
+    
+    # Heading
+    title = report.get("title", "Incident Report")
+    created_at = report.get("created_at", datetime.utcnow().isoformat())
+    document.add_heading(f"{title} – {created_at}", level=0)
+    
+    # Executive Summary
+    document.add_heading("Executive Summary", level=1)
+    document.add_paragraph(report.get("summary", "No summary available."))
+    
+    # Attack Narrative
+    document.add_heading("Attack Narrative", level=1)
+    attack_chain = report.get("attack_chain", [])
+    if attack_chain:
+        document.add_paragraph("The attacker potentially executed the following sequence: " + " → ".join(attack_chain) + ".")
+    else:
+        document.add_paragraph("No specific attack narrative available.")
+        
+    # Risk Assessment
+    document.add_heading("Risk Assessment", level=1)
+    severity = str(report.get("severity", "Unknown")).lower()
+    risk_score = report.get("risk_score", 0.0)
+    document.add_paragraph(
+        f"The risk score of {risk_score} indicates a {severity} risk. "
+        "The potential impact of this attack could be significant, and immediate review is advised."
+    )
+    
+    # Recommended Actions
+    document.add_heading("Recommended Actions", level=1)
+    recs = report.get("recommendations", [])
+    if recs:
+        for i, rec in enumerate(recs, 1):
+            document.add_paragraph(f"{i}. {rec}")
+    else:
+        document.add_paragraph("No specific recommendations available.")
+        
+    # Estimated Impact
+    document.add_heading("Estimated Impact", level=1)
+    entities = report.get("affected_entities", [])
+    if entities:
+        for entity in entities:
+            document.add_paragraph(entity, style='List Bullet')
+    else:
+        document.add_paragraph("No specific entities affected.")
+        
+    file_stream = io.BytesIO()
+    document.save(file_stream)
+    file_stream.seek(0)
+    
+    filename = f"Incident_Report_{report_id}.docx"
+    
+    return StreamingResponse(
+        file_stream,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
 
 
 @router.delete("/{report_id}", dependencies=[Depends(get_current_user)])

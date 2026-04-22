@@ -59,30 +59,31 @@ async def require_admin(current_user: dict = Depends(get_current_user)):
 async def seed_default_users():
     db = get_db()
 
-    users = [
+    defaults = [
         {
             "email": "admin@siem.local",
             "password": hash_password("Admin@123"),
             "name": "Admin",
             "role": "admin",
-            "is_active": True
+            "is_active": True,
+            "is_verified": True,
+            "org_name": "NexGen SIEM",
         },
         {
             "email": "analyst@siem.local",
             "password": hash_password("Analyst@123"),
             "name": "Analyst",
             "role": "analyst",
-            "is_active": True
+            "is_active": True,
+            "is_verified": True,
+            "org_name": "NexGen SIEM",
         }
     ]
 
-    # ⚠️ delete old users (run once)
-    await db.users.delete_many({})
-
-    for user in users:
+    for user in defaults:
         existing = await db.users.find_one({"email": user["email"]})
         if not existing:
             await db.users.insert_one(user)
-            print(f"[+] Created user: {user['email']}")
+            print(f"[+] Created default user: {user['email']}")
         else:
-            print(f"[=] User exists: {user['email']}")
+            print(f"[=] Default user exists: {user['email']}")

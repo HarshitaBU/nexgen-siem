@@ -4,7 +4,7 @@ const BASE_URL = 'http://localhost:8000';
 
 const api = axios.create({
   baseURL: BASE_URL,
-  timeout: 15000,
+  timeout: 30000,
 });
 
 // Attach JWT token to every request
@@ -32,18 +32,22 @@ api.interceptors.response.use(
 // ── Auth ────────────────────────────────────────────────────────────
 export const authAPI = {
   login: (email, password) => {
-  const params = new URLSearchParams();
-  params.append("username", email);   // ⚠️ MUST be username
-  params.append("password", password);
-
-  return api.post("/api/auth/login", params, {
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-  });
-},
+    const params = new URLSearchParams();
+    params.append("username", email);
+    params.append("password", password);
+    return api.post("/api/auth/login", params, {
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    });
+  },
+  loginVerify: (email, code) =>
+    api.post('/api/auth/login/verify', { email, code }),
+  register: (data) =>
+    api.post('/api/auth/register', data),
+  sendOTP: (email) =>
+    api.post('/api/auth/send-otp', { email }),
+  verifyOTP: (email, code) =>
+    api.post('/api/auth/verify-otp', { email, code }),
   me: () => api.get('/api/auth/me'),
-  register: (data) => api.post('/api/auth/register', data),
 };
 
 // ── Logs ────────────────────────────────────────────────────────────
@@ -69,12 +73,15 @@ export const reportsAPI = {
   list: (params) => api.get('/api/reports/', { params }),
   get: (id) => api.get(`/api/reports/${id}`),
   generate: (body) => api.post('/api/reports/generate', body),
+  download: (id) => api.get(`/api/reports/download/${id}`, { responseType: 'blob' }),
 };
 
 // ── Copilot ─────────────────────────────────────────────────────────
 export const copilotAPI = {
   ask: (question, context) =>
     api.post('/api/copilot/ask', { question, context }),
+  analyze: () =>
+    api.post('/api/copilot/analyze'),
 };
 
 // ── Attack Graph ─────────────────────────────────────────────────────
@@ -83,12 +90,24 @@ export const graphAPI = {
   stats: () => api.get('/api/graph/stats'),
 };
 
-// ── Health ──────────────────────────────────────────────────────────
 export const healthAPI = {
   check: () => api.get('/health'),
   simulatorStatus: () => api.get('/api/simulator/status'),
   simulatorStart: () => api.post('/api/simulator/start'),
   simulatorStop: () => api.post('/api/simulator/stop'),
+};
+
+// ── Predictor ───────────────────────────────────────────────────────
+export const predictorAPI = {
+  summary: () => api.get('/api/predict/anomalies'),
+};
+
+// ── Simulator ───────────────────────────────────────────────────────
+export const simulatorAPI = {
+  status: () => api.get('/api/simulator/status'),
+  start: () => api.post('/api/simulator/start'),
+  stop: () => api.post('/api/simulator/stop'),
+  action: (body) => api.post('/api/simulator/action', body),
 };
 
 export default api;

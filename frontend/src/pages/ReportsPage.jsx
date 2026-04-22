@@ -230,6 +230,24 @@ export default function ReportsPage() {
   const [viewReport, setViewReport] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
 
+  const handleDownload = async (report) => {
+    if (!report || !report.id) return;
+    try {
+      const response = await reportsAPI.download(report.id);
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `Incident_Report_${report.id}.docx`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error('Failed to download document');
+      console.error(err);
+    }
+  };
+
   const fetchReports = useCallback(async () => {
     setLoading(true);
     try {
@@ -299,21 +317,81 @@ export default function ReportsPage() {
       {/* Full view modal */}
       {viewReport && (
         <div className="modal-overlay" onClick={() => setViewReport(null)}>
-          <div className="glass rounded-2xl p-6 w-full max-w-3xl mx-4 animate-fade-in-up"
-            style={{ border: '1px solid var(--border-bright)', maxHeight: '90vh', overflowY: 'auto' }}
+          <div className="glass rounded-2xl p-6 w-full max-w-4xl mx-4 animate-fade-in-up flex flex-col"
+            style={{ border: '1px solid var(--border-bright)', maxHeight: '90vh' }}
             onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-bold" style={{ color: 'var(--text-primary)' }}>
-                {viewReport.title || 'Report'}
-              </h2>
-              <button onClick={() => setViewReport(null)} className="btn btn-ghost" style={{ padding: '6px' }}>
-                <X size={16} />
-              </button>
+            <div className="flex items-center justify-between mb-6 flex-shrink-0">
+              <div>
+                <h2 className="font-bold text-xl mb-1" style={{ color: 'var(--text-primary)' }}>
+                  {viewReport.title || 'Incident Report'}
+                </h2>
+                <div className="flex gap-4 text-sm font-semibold mt-2">
+                  <span style={{ color: 'var(--text-secondary)' }}>Threat Level: <span style={{ color: viewReport.severity?.toLowerCase() === 'high' || viewReport.severity?.toLowerCase() === 'critical' ? '#ef4444' : '#f59e0b' }}>{(viewReport.severity || 'Medium').toUpperCase()}</span></span>
+                  <span style={{ color: 'var(--text-secondary)' }}>Risk Score: <span style={{ color: '#ef4444' }}>{viewReport.risk_score || 0}</span></span>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <button className="btn" style={{ background: '#22c55e', color: 'white', padding: '8px 16px' }} onClick={() => handleDownload(viewReport)}>
+                  <Download size={16} className="mr-2" /> Download Report
+                </button>
+                <button onClick={() => setViewReport(null)} className="btn btn-ghost" style={{ padding: '8px' }}>
+                  <X size={20} />
+                </button>
+              </div>
             </div>
-            <pre className="text-xs font-mono overflow-auto p-4 rounded-lg"
-              style={{ background: 'var(--bg-primary)', color: 'var(--accent-cyan)', border: '1px solid var(--border)', whiteSpace: 'pre-wrap' }}>
-              {JSON.stringify(viewReport, null, 2)}
-            </pre>
+            
+            <div className="flex-1 overflow-y-auto p-6 rounded-xl space-y-6" style={{ background: '#0f172a', border: '1px solid #1e293b' }}>
+              {/* Summary / Executive Summary */}
+              <div>
+                <h3 className="font-semibold text-sm mb-2" style={{ color: 'var(--accent-blue)' }}>Executive Summary</h3>
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                  {viewReport.summary || 'No summary available.'}
+                </p>
+              </div>
+
+              {/* Attack Narrative */}
+              {viewReport.attack_chain && viewReport.attack_chain.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-sm mb-2" style={{ color: 'var(--accent-blue)' }}>Attack Narrative</h3>
+                  <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                    The attacker potentially executed the following sequence: {viewReport.attack_chain.join(" → ")}.
+                  </p>
+                </div>
+              )}
+
+              {/* Risk Assessment */}
+              <div>
+                <h3 className="font-semibold text-sm mb-2" style={{ color: 'var(--accent-blue)' }}>Risk Assessment</h3>
+                <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                  The risk score of {viewReport.risk_score || 0} indicates a {(viewReport.severity || 'moderate').toLowerCase()} risk. The potential impact of this attack could be significant, and immediate review is advised.
+                </p>
+              </div>
+
+              {/* Recommended Actions */}
+              {viewReport.recommendations && viewReport.recommendations.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-sm mb-2" style={{ color: 'var(--accent-blue)' }}>Recommended Actions</h3>
+                  <ol className="list-decimal list-inside space-y-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                    {viewReport.recommendations.map((rec, i) => (
+                      <li key={i}>{rec}</li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+
+              {/* Estimated Impact */}
+              {viewReport.affected_entities && viewReport.affected_entities.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-sm mb-2" style={{ color: 'var(--accent-blue)' }}>Estimated Impact</h3>
+                  <p className="text-sm mb-2" style={{ color: 'var(--text-secondary)' }}>The following entities are affected:</p>
+                  <ul className="list-disc list-inside space-y-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                    {viewReport.affected_entities.map((entity, i) => (
+                      <li key={i}>{entity}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
