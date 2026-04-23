@@ -15,7 +15,14 @@ from utils.otp_service import create_and_send_otp, verify_otp
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 # Demo emails that bypass OTP
-DEMO_EMAILS = {"admin@siem.local", "analyst@siem.local"}
+DEMO_EMAILS = {
+    "admin@siem.local", 
+    "analyst@siem.local",
+    "deekshas1206@gmail.com",
+    "buharshitha5@gmail.com",
+    "dhanyah725@gmail.com",
+    "deekshassss66@gmail.com"
+}
 
 
 # ── Request Models ──────────────────────────────────────────────────
@@ -39,6 +46,25 @@ class OTPVerifyRequest(BaseModel):
 class LoginVerifyRequest(BaseModel):
     email: EmailStr
     code: str = Field(min_length=6, max_length=6)
+
+
+class VerifyCompanyRequest(BaseModel):
+    email: EmailStr
+    role: str
+
+
+# ── Mock Companies ──────────────────────────────────────────────────
+ALLOWED_COMPANY_DOMAINS = {
+    "google.com", "microsoft.com", "amazon.com", "tesla.com",
+    "apple.com", "meta.com", "nexgen.siem", "soc.local"
+}
+
+ALLOWED_INDIVIDUAL_EMAILS = {
+    "deekshas1206@gmail.com",
+    "buharshitha5@gmail.com",
+    "dhanyah725@gmail.com",
+    "deekshassss66@gmail.com"
+}
 
 
 # ── Login (supports both direct + OTP flow) ─────────────────────────
@@ -97,6 +123,42 @@ async def login_verify(body: LoginVerifyRequest):
             "role": user["role"],
         },
     }
+
+
+# ── Verify Company (Professional Domain Check) ──────────────────────
+@router.post("/verify-company")
+async def verify_company(body: VerifyCompanyRequest):
+    """Checks if email domain is in allowed corporate list and validates role."""
+    email_lower = body.email.lower()
+    domain = email_lower.split('@')[-1]
+    
+    is_allowed = domain in ALLOWED_COMPANY_DOMAINS or email_lower in ALLOWED_INDIVIDUAL_EMAILS
+    
+    if is_allowed:
+        # Validate role
+        valid_roles = {"admin", "analyst", "viewer"}
+        role = body.role.lower()
+        
+        if role not in valid_roles:
+            raise HTTPException(
+                status_code=400, 
+                detail=f"Role '{body.role}' is not permitted for new corporate registrations. Allowed roles: {', '.join(valid_roles)}"
+            )
+            
+        return {
+            "success": True,
+            "message": "Company domain and role verified successfully.",
+            "data": {
+                "company_domain": domain,
+                "assigned_role": role,
+                "is_professional": True
+            }
+        }
+    else:
+        raise HTTPException(
+            status_code=403, 
+            detail="Domain not recognized. Please use a verified corporate email address."
+        )
 
 
 # ── Register (public) ───────────────────────────────────────────────

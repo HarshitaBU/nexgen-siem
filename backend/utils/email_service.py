@@ -8,26 +8,31 @@ async def send_alert_email(alert_doc: dict):
         print("SMTP credentials not configured. Skipping email.")
         return
 
-    msg = EmailMessage()
-    msg["From"] = settings.smtp_email
-    # Send to the configured user email (analyst)
-    msg["To"] = settings.user_email
-    msg["Subject"] = f"SIEM Alert: {alert_doc.get('title', 'Security Alert')}"
+    from db import get_db
+    db = get_db()
+    
+    # Fetch all analysts to receive the alert
+    analysts = await db.users.find({"role": "analyst"}).to_list(100)
+    recipient_emails = [a["email"] for a in analysts]
+    
+    # Always include the configured admin email as a fallback/primary recipient
+    if settings.admin_email and settings.admin_email not in recipient_emails:
+        recipient_emails.append(settings.admin_email)
+    
+    if not recipient_emails:
+        print("No analyst or admin emails found to send alert to.")
+        return
 
-    # Extract alert details
+    # Extract alert details for the body
     title = alert_doc.get("title", "Unknown Alert")
     severity = alert_doc.get("severity", "low").upper()
     risk_score = alert_doc.get("risk_score", 0)
     description = alert_doc.get("description", "No description provided.")
     
-    # Generic recommendation based on severity
-    if severity == "CRITICAL" or severity == "HIGH":
-        recommendation = "Immediate investigation required. Isolate the affected host and review logs."
-    else:
-        recommendation = "Review the alert for potential false positives or minor misconfigurations."
+    recommendation = "Immediate investigation required." if severity in ["CRITICAL", "HIGH"] else "Review for potential misconfigurations."
 
     body = f"""New Security Alert Detected
-
+---------------------------
 Title: {title}
 Severity: {severity}
 Risk Score: {risk_score:.2f}
@@ -38,20 +43,26 @@ Description:
 Recommendation:
 {recommendation}
 """
-    msg.set_content(body)
 
-    try:
-        await aiosmtplib.send(
-            msg,
-            hostname="smtp.gmail.com",
-            port=587,
-            start_tls=True,
-            username=settings.smtp_email,
-            password=settings.smtp_password,
-        )
-        print(f"📧 Alert email sent successfully to {settings.user_email}")
-    except Exception as e:
-        print(f"❌ Failed to send alert email: {e}")
+    for email in recipient_emails:
+        msg = EmailMessage()
+        msg["From"] = settings.smtp_email
+        msg["To"] = email
+        msg["Subject"] = f"SIEM Alert: {title} ({severity})"
+        msg.set_content(body)
+
+        try:
+            await aiosmtplib.send(
+                msg,
+                hostname="smtp.gmail.com",
+                port=587,
+                start_tls=True,
+                username=settings.smtp_email,
+                password=settings.smtp_password,
+            )
+            print(f"📧 Alert email sent successfully to {email}")
+        except Exception as e:
+            print(f"❌ Failed to send alert email to {email}: {e}")
 
 # Fire and forget helper
 def trigger_alert_email(alert_doc: dict):

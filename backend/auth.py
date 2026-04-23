@@ -77,13 +77,49 @@ async def seed_default_users():
             "is_active": True,
             "is_verified": True,
             "org_name": "NexGen SIEM",
+        },
+        {
+            "email": "deekshas1206@gmail.com",
+            "password": hash_password("deeksha123"),
+            "name": "Deeksha",
+            "role": "admin",
+            "is_active": True,
+            "is_verified": True,
+            "org_name": "Professional SOC",
+        },
+        {
+            "email": "buharshitha5@gmail.com",
+            "password": hash_password("Doggy@123"),
+            "name": "Harshitha",
+            "role": "analyst",
+            "is_active": True,
+            "is_verified": True,
+            "org_name": "Professional SOC",
+        },
+        {
+            "email": "dhanyah725@gmail.com",
+            "password": hash_password("dhana123"),
+            "name": "Dhanya",
+            "role": "analyst",
+            "is_active": True,
+            "is_verified": True,
+            "org_name": "Professional SOC",
+        },
+        {
+            "email": "deekshassss66@gmail.com",
+            "password": hash_password("deeksha123"),
+            "name": "Deeksha Alert",
+            "role": "admin",
+            "is_active": True,
+            "is_verified": True,
+            "org_name": "NexGen SIEM",
         }
     ]
 
     for user in defaults:
-        existing = await db.users.find_one({"email": user["email"]})
-        if not existing:
-            await db.users.insert_one(user)
-            print(f"[+] Created default user: {user['email']}")
-        else:
-            print(f"[=] Default user exists: {user['email']}")
+        await db.users.update_one(
+            {"email": user["email"]},
+            {"$set": user},
+            upsert=True
+        )
+        print(f"[+] Synced user: {user['email']}")

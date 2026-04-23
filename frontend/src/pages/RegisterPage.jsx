@@ -4,30 +4,81 @@ import { authAPI } from '../lib/api';
 import { Shield, Mail, Lock, Eye, EyeOff, AlertCircle, Building2, User, ChevronDown, ArrowLeft } from 'lucide-react';
 
 const ROLES = [
-  { value: 'analyst', label: 'Security Analyst' },
-  { value: 'soc', label: 'SOC Operator' },
   { value: 'admin', label: 'Admin' },
+  { value: 'analyst', label: 'Analyst' },
+  { value: 'viewer', label: 'Viewer' },
+];
+
+const ALLOWED_GMAILS = [
+  'deekshas1206@gmail.com',
+  'buharshitha5@gmail.com',
+  'dhanyah725@gmail.com',
+  'deekshassss66@gmail.com'
 ];
 
 export default function RegisterPage() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ org_name: '', name: '', email: '', password: '', role: 'analyst' });
+  const [form, setForm] = useState({ org_name: '', name: '', email: '', password: '', confirmPassword: '', role: 'analyst' });
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
 
   function handleChange(e) {
     setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
   }
 
+  function validateForm() {
+    const errors = {};
+    
+    // Required fields check
+    if (!form.org_name) errors.org_name = 'Organization name is required';
+    if (!form.name) errors.name = 'Full name is required';
+    if (!form.email) errors.email = 'Email address is required';
+    if (!form.password) errors.password = 'Password is required';
+    if (!form.confirmPassword) errors.confirmPassword = 'Please confirm your password';
+
+    // Email validation
+    const publicDomains = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'icloud.com', 'aol.com', 'msn.com'];
+    const emailDomain = form.email.split('@')[1]?.toLowerCase();
+    const isExplicitlyAllowed = ALLOWED_GMAILS.includes(form.email.toLowerCase());
+
+    if (emailDomain && publicDomains.includes(emailDomain) && !isExplicitlyAllowed) {
+      errors.email = 'Please use a corporate email address (no Gmail/Yahoo/etc).';
+    }
+
+    // Password strength
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+    if (form.password && !passwordRegex.test(form.password)) {
+      errors.password = 'Password must be at least 8 chars, with uppercase, lowercase, number, and special character.';
+    }
+
+    // Passwords match
+    if (form.password !== form.confirmPassword) {
+      errors.confirmPassword = 'Passwords do not match.';
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
+    
+    if (!validateForm()) {
+      setError('Please fix the errors below.');
+      return;
+    }
+
     setLoading(true);
 
     try {
-      await authAPI.register(form);
-      // Store email for OTP page
+      // Remove confirmPassword before sending to API
+      const { confirmPassword, ...registerData } = form;
+      await authAPI.register(registerData);
+      
       sessionStorage.setItem('otp_email', form.email);
       sessionStorage.setItem('otp_flow', 'register');
       navigate('/verify-otp');
@@ -88,56 +139,79 @@ export default function RegisterPage() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             {/* Organization Name */}
             <div>
-              <label className="block text-xs font-semibold mb-2" style={{ color: '#94a3b8' }}>Organization Name</label>
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: '#94a3b8' }}>Organization Name</label>
               <div className="relative">
                 <Building2 size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: '#475569' }} />
                 <input name="org_name" type="text" value={form.org_name} onChange={handleChange}
-                  className="siem-input" style={{ paddingLeft: '36px' }}
-                  placeholder="Acme Corp" required />
+                  className="siem-input" style={{ paddingLeft: '36px', borderColor: fieldErrors.org_name ? 'rgba(239,68,68,0.5)' : '' }}
+                  placeholder="Acme Corp" />
               </div>
+              {fieldErrors.org_name && <p className="text-[10px] mt-1 text-red-400">{fieldErrors.org_name}</p>}
             </div>
 
             {/* Full Name */}
             <div>
-              <label className="block text-xs font-semibold mb-2" style={{ color: '#94a3b8' }}>Full Name</label>
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: '#94a3b8' }}>Full Name</label>
               <div className="relative">
                 <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: '#475569' }} />
                 <input name="name" type="text" value={form.name} onChange={handleChange}
-                  className="siem-input" style={{ paddingLeft: '36px' }}
-                  placeholder="John Doe" required />
+                  className="siem-input" style={{ paddingLeft: '36px', borderColor: fieldErrors.name ? 'rgba(239,68,68,0.5)' : '' }}
+                  placeholder="John Doe" />
               </div>
+              {fieldErrors.name && <p className="text-[10px] mt-1 text-red-400">{fieldErrors.name}</p>}
             </div>
 
             {/* Email */}
             <div>
-              <label className="block text-xs font-semibold mb-2" style={{ color: '#94a3b8' }}>Email Address</label>
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: '#94a3b8' }}>Company Email</label>
               <div className="relative">
                 <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: '#475569' }} />
                 <input name="email" type="email" value={form.email} onChange={handleChange}
-                  className="siem-input" style={{ paddingLeft: '36px' }}
-                  placeholder="you@company.com" required />
+                  className="siem-input" style={{ paddingLeft: '36px', borderColor: fieldErrors.email ? 'rgba(239,68,68,0.5)' : '' }}
+                  placeholder="you@company.com" />
               </div>
+              {fieldErrors.email && <p className="text-[10px] mt-1 text-red-400">{fieldErrors.email}</p>}
             </div>
 
-            {/* Password */}
-            <div>
-              <label className="block text-xs font-semibold mb-2" style={{ color: '#94a3b8' }}>Password</label>
-              <div className="relative">
-                <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: '#475569' }} />
-                <input name="password" type={showPassword ? 'text' : 'password'} value={form.password} onChange={handleChange}
-                  className="siem-input" style={{ paddingLeft: '36px', paddingRight: '40px' }}
-                  placeholder="Min 6 characters" required minLength={6} />
-                <button type="button" onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2"
-                  style={{ color: '#475569', background: 'none', border: 'none', cursor: 'pointer' }}>
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Password */}
+              <div>
+                <label className="block text-xs font-semibold mb-1.5" style={{ color: '#94a3b8' }}>Password</label>
+                <div className="relative">
+                  <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: '#475569' }} />
+                  <input name="password" type={showPassword ? 'text' : 'password'} value={form.password} onChange={handleChange}
+                    className="siem-input" style={{ paddingLeft: '36px', paddingRight: '40px', borderColor: fieldErrors.password ? 'rgba(239,68,68,0.5)' : '' }}
+                    placeholder="••••••••" />
+                  <button type="button" onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2"
+                    style={{ color: '#475569', background: 'none', border: 'none', cursor: 'pointer' }}>
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+                {fieldErrors.password && <p className="text-[10px] mt-1 text-red-400 leading-tight">{fieldErrors.password}</p>}
+              </div>
+
+              {/* Confirm Password */}
+              <div>
+                <label className="block text-xs font-semibold mb-1.5" style={{ color: '#94a3b8' }}>Confirm Password</label>
+                <div className="relative">
+                  <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: '#475569' }} />
+                  <input name="confirmPassword" type={showConfirmPassword ? 'text' : 'password'} value={form.confirmPassword} onChange={handleChange}
+                    className="siem-input" style={{ paddingLeft: '36px', paddingRight: '40px', borderColor: fieldErrors.confirmPassword ? 'rgba(239,68,68,0.5)' : '' }}
+                    placeholder="••••••••" />
+                  <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2"
+                    style={{ color: '#475569', background: 'none', border: 'none', cursor: 'pointer' }}>
+                    {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+                {fieldErrors.confirmPassword && <p className="text-[10px] mt-1 text-red-400">{fieldErrors.confirmPassword}</p>}
               </div>
             </div>
 
             {/* Role */}
             <div>
-              <label className="block text-xs font-semibold mb-2" style={{ color: '#94a3b8' }}>Role</label>
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: '#94a3b8' }}>Account Role</label>
               <div className="relative">
                 <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: '#475569' }} />
                 <select name="role" value={form.role} onChange={handleChange}
@@ -150,7 +224,7 @@ export default function RegisterPage() {
             </div>
 
             <button type="submit" disabled={loading}
-              className="btn w-full justify-center mt-2 py-3 rounded-xl text-sm font-bold transition-all hover:scale-[1.02]"
+              className="btn w-full justify-center mt-4 py-3 rounded-xl text-sm font-bold transition-all hover:scale-[1.01] active:scale-[0.99]"
               style={{ background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', color: 'white', opacity: loading ? 0.7 : 1 }}>
               {loading ? (
                 <span className="flex items-center gap-2">
