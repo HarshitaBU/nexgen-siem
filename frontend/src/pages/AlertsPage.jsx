@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { alertsAPI } from '../lib/api';
-import { severityClass, formatTime, riskColor, truncate, timeAgo, statusClass } from '../lib/utils';
+import { severityClass, formatTime, riskColor, truncate, timeAgo, statusClass, formatAlertRow } from '../lib/utils';
 import TopBar from '../components/TopBar';
 import AlertModal from '../components/AlertModal';
 import RiskMeter from '../components/RiskMeter';
@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 
 const SEVERITY_OPTIONS = ['', 'critical', 'high', 'medium', 'low'];
-const STATUS_OPTIONS = ['', 'open', 'acknowledged', 'resolved'];
+const STATUS_OPTIONS = ['', 'open', 'resolved', 'blocked'];
 
 export default function AlertsPage() {
   const [alerts, setAlerts] = useState([]);
@@ -21,7 +21,7 @@ export default function AlertsPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
-  const [filters, setFilters] = useState({ severity: '', status: 'open', source_ip: '' });
+  const [filters, setFilters] = useState({ severity: '', status: '', source_ip: '' });
   const [lastUpdated, setLastUpdated] = useState(null);
 
   const fetchAlerts = useCallback(async () => {
@@ -50,15 +50,6 @@ export default function AlertsPage() {
 
   useEffect(() => { fetchAlerts(); }, [fetchAlerts]);
 
-  async function handleAck(id) {
-    try {
-      await alertsAPI.updateStatus(id, 'acknowledged');
-      toast.success('Alert acknowledged');
-      fetchAlerts();
-      setSelected(null);
-    } catch { toast.error('Failed to acknowledge'); }
-  }
-
   async function handleResolve(id) {
     try {
       await alertsAPI.updateStatus(id, 'resolved');
@@ -74,11 +65,20 @@ export default function AlertsPage() {
   }
 
   const statCards = [
-    { label: 'Total', value: stats?.total ?? 0, icon: Bell, color: '#3b82f6' },
-    { label: 'Open', value: stats?.open ?? 0, icon: AlertTriangle, color: '#ef4444' },
+    { label: 'Total Alerts', value: stats?.total ?? 0, icon: Bell, color: '#3b82f6' },
+    { label: 'Open Threats', value: stats?.open ?? 0, icon: AlertTriangle, color: '#ef4444' },
     { label: 'Critical', value: stats?.critical_open ?? 0, icon: ShieldAlert, color: '#dc2626' },
-    { label: 'Resolved', value: stats?.resolved ?? 0, icon: CheckCircle, color: '#10b981' },
+    { label: 'Blocked IPs', value: stats?.blocked_ips_count ?? 0, icon: XCircle, color: '#6366f1' },
   ];
+
+  const renderFallback = (val, placeholder) => {
+    if (val) return val;
+    return (
+      <span className="text-slate-500 italic text-[10px]" title="Data not available from source logs">
+        {placeholder}
+      </span>
+    );
+  };
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
@@ -113,13 +113,6 @@ export default function AlertsPage() {
             value={filters.severity} onChange={e => setFilter('severity', e.target.value)}>
             {SEVERITY_OPTIONS.map(o => (
               <option key={o} value={o}>{o || 'All Severities'}</option>
-            ))}
-          </select>
-
-          <select id="filter-status" className="siem-select text-xs"
-            value={filters.status} onChange={e => setFilter('status', e.target.value)}>
-            {STATUS_OPTIONS.map(o => (
-              <option key={o} value={o}>{o || 'All Statuses'}</option>
             ))}
           </select>
 
@@ -166,75 +159,74 @@ export default function AlertsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {alerts.map((alert) => (
-                    <tr key={alert.id} style={{ cursor: 'pointer' }}
-                      onClick={() => setSelected(alert)}>
-                      <td>
-                        <span className={`badge ${severityClass(alert.severity)} text-xs px-2 py-0.5 rounded-md uppercase font-bold`}
-                          style={{ fontSize: '10px' }}>
-                          {alert.severity}
-                        </span>
-                      </td>
-                      <td>
-                        <span className="text-xs font-mono" style={{ color: 'var(--text-primary)' }}>
-                          {alert.type || '—'}
-                        </span>
-                      </td>
-                      <td>
-                        <span style={{ color: 'var(--text-secondary)' }}>{truncate(alert.message, 55)}</span>
-                      </td>
-                      <td>
-                        <span className="font-mono text-xs" style={{ color: 'var(--accent-cyan)' }}>
-                          {alert.source_ip || '—'}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="flex items-center gap-2">
-                          <div className="risk-bar" style={{ width: '50px' }}>
-                            <div className="risk-fill" style={{
-                              width: `${alert.risk_score || 0}%`,
-                              background: riskColor(alert.risk_score || 0),
-                            }} />
+                  {alerts.map((alert) => {
+                    const row = formatAlertRow(alert);
+                    return (
+                      <tr key={alert.id} style={{ cursor: 'pointer' }}
+                        className={`${(alert.severity === 'high' || alert.severity === 'critical') && alert.status !== 'resolved' ? 'bg-red-500/[0.03] shadow-[inset_0_0_15px_rgba(239,68,68,0.05)]' : ''} transition-all hover:bg-white/[0.02]`}
+                        onClick={() => setSelected(alert)}>
+                        <td>
+                          <div className="flex flex-col">
+                            <span className={`badge ${severityClass(alert.severity)} text-xs px-2 py-0.5 rounded-md uppercase font-bold`}
+                              style={{ fontSize: '10px' }}>
+                              {alert.severity}
+                            </span>
+                            {alert.auto_blocked && (
+                              <span className="text-[7px] font-black text-red-500 mt-1 uppercase tracking-tighter">Auto Blocked</span>
+                            )}
                           </div>
-                          <span className="text-xs font-bold" style={{ color: riskColor(alert.risk_score || 0) }}>
-                            {Math.round(alert.risk_score || 0)}
+                        </td>
+                        <td>
+                          <span className="text-xs font-mono" style={{ color: 'var(--text-primary)' }}>
+                            {renderFallback(alert.type && alert.type !== 'Unclassified Activity' ? alert.type : null, row.type)}
                           </span>
-                        </div>
-                      </td>
-                      <td>
-                        <span className={`text-xs font-semibold ${statusClass(alert.status)}`}>
-                          {alert.status}
-                        </span>
-                      </td>
-                      <td>
-                        <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                          {timeAgo(alert.timestamp)}
-                        </span>
-                      </td>
-                      <td onClick={e => e.stopPropagation()}>
-                        <div className="flex gap-1">
-                          {alert.status === 'open' && (
-                            <>
-                              <button className="btn btn-ghost text-xs" style={{ padding: '4px 8px' }}
-                                onClick={() => handleAck(alert.id)}>
-                                Ack
-                              </button>
-                              <button className="btn btn-success text-xs" style={{ padding: '4px 8px' }}
+                        </td>
+                        <td>
+                          <span style={{ color: 'var(--text-secondary)' }}>
+                            {truncate(alert.message && alert.message !== 'No message available' ? alert.message : row.message, 55)}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="font-mono text-xs" style={{ color: 'var(--accent-cyan)' }}>
+                            {renderFallback(alert.source_ip, row.source_ip)}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="flex items-center gap-2">
+                            <div className="risk-bar" style={{ width: '50px' }}>
+                              <div className="risk-fill" style={{
+                                width: `${row.risk}%`,
+                                background: riskColor(row.risk),
+                              }} />
+                            </div>
+                            <span className="text-xs font-bold" style={{ color: riskColor(row.risk) }}>
+                              {Math.round(row.risk)}
+                            </span>
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`text-[10px] uppercase font-black tracking-widest ${statusClass(alert.status)}`}>
+                            {alert.status === 'blocked' ? '🔴 BLOCKED' : (alert.status || row.status)}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                            {alert.timestamp ? timeAgo(alert.timestamp) : row.time}
+                          </span>
+                        </td>
+                        <td onClick={e => e.stopPropagation()}>
+                          <div className="flex gap-1">
+                            {alert.status === 'open' && (
+                              <button className="btn btn-success text-[8px] uppercase font-black" style={{ padding: '4px 8px' }}
                                 onClick={() => handleResolve(alert.id)}>
                                 Resolve
                               </button>
-                            </>
-                          )}
-                          {alert.status === 'acknowledged' && (
-                            <button className="btn btn-success text-xs" style={{ padding: '4px 8px' }}
-                              onClick={() => handleResolve(alert.id)}>
-                              Resolve
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -266,7 +258,6 @@ export default function AlertsPage() {
         <AlertModal
           alert={selected}
           onClose={() => setSelected(null)}
-          onAck={handleAck}
           onResolve={handleResolve}
         />
       )}

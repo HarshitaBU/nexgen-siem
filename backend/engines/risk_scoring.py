@@ -76,22 +76,29 @@ def compute_risk_score(
 
     # Weighted composite
     score = (
-        severity_score * 0.30
-        + anomaly_score * 0.25
-        + threat_score * 0.25
+        severity_score * 0.25
+        + anomaly_score * 0.30
+        + threat_score * 0.30
         + outcome_bonus * 0.10
-        + history_bonus * 0.10
+        + history_bonus * 0.05
     )
+
+    # Boost logic for SIEM Visibility
+    # If it's known malicious OR highly anomalous, ensure it hits HIGH threshold
+    if is_known_malicious and score < 75:
+        score = 75 + (score * 0.1)  # Guarantee HIGH
+    elif is_anomaly and score < 65:
+        score = 65 + (score * 0.1)  # Guarantee at least borderline HIGH/MEDIUM
 
     return round(min(max(score, 0.0), 100.0), 2)
 
 
 def classify_risk(score: float) -> str:
-    if score >= 80:
+    if score > 85:
         return "critical"
-    if score >= 60:
+    if score > 70:
         return "high"
-    if score >= 35:
+    if score > 40:
         return "medium"
     return "low"
 
@@ -100,7 +107,7 @@ def should_alert(score: float, is_anomaly: bool, is_known_malicious: bool) -> bo
     """Determine if an alert should be generated."""
     if is_known_malicious:
         return True
-    if score >= 60:
+    if score > 70:
         return True
     if is_anomaly and score >= 40:
         return True

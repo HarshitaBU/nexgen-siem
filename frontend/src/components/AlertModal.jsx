@@ -90,16 +90,6 @@ export default function AlertModal({ alert, onClose, onAck, onResolve }) {
         {/* Actions */}
         {alert.status === 'open' && (
           <div className="flex gap-2 pt-2" style={{ borderTop: '1px solid var(--border)' }}>
-            <button onClick={() => onAck(alert.id)} className="btn btn-ghost flex-1 justify-center">
-              Acknowledge
-            </button>
-            <button onClick={() => onResolve(alert.id)} className="btn btn-success flex-1 justify-center">
-              Mark Resolved
-            </button>
-          </div>
-        )}
-        {alert.status === 'acknowledged' && (
-          <div className="flex gap-2 pt-2" style={{ borderTop: '1px solid var(--border)' }}>
             <button onClick={() => onResolve(alert.id)} className="btn btn-success flex-1 justify-center">
               Mark Resolved
             </button>

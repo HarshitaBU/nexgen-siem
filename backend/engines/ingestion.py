@@ -68,6 +68,19 @@ def _detect_severity(text: str) -> Severity:
     return Severity.low
 
 
+def resolve_system_name(ip: str) -> Optional[str]:
+    """Resolves an IP address to a known system name."""
+    if not ip:
+        return None
+    mapping = {
+        "192.168.1.10": "Finance-Server-01",
+        "10.0.0.5": "HR-Workstation-22",
+        "172.16.255.1": "Main-Gateway",
+        "10.10.10.10": "Database-Core-01"
+    }
+    return mapping.get(ip)
+
+
 def _extract_ips(text: str):
     ips = IP_RE.findall(text)
     src = ips[0] if len(ips) > 0 else None
@@ -144,7 +157,7 @@ def normalize_log(source: str, fmt: str, payload: Any, source_ip: Optional[str] 
     text = " ".join(str(v) for v in raw.values())
 
     # Extract fields with fallbacks
-    message = raw.get("message") or raw.get("msg") or text[:200]
+    message = str(raw.get("message") or raw.get("msg") or text[:200])
     src_ip = (
         raw.get("source_ip")
         or raw.get("src_ip")
@@ -153,9 +166,20 @@ def normalize_log(source: str, fmt: str, payload: Any, source_ip: Optional[str] 
         or (_extract_ips(text)[0])
     )
     dst_ip = raw.get("destination_ip") or raw.get("dst_ip") or _extract_ips(text)[1]
+    src_system = raw.get("source_system_name") or raw.get("host") or raw.get("hostname")
+    if not src_system and src_ip:
+        src_system = resolve_system_name(str(src_ip))
+
+    dst_system = raw.get("destination_system_name") or raw.get("dest_host") or raw.get("dest_hostname")
+    if not dst_system and dst_ip:
+        dst_system = resolve_system_name(str(dst_ip))
     user = raw.get("user") or raw.get("username") or raw.get("uid") or _extract_user(text)
+    username = raw.get("username") or user
     action = raw.get("action") or raw.get("method") or raw.get("event") or raw.get("type")
     outcome = raw.get("outcome") or raw.get("status") or raw.get("result")
+    status = str(raw.get("status") or "")
+    data_transfer = float(raw.get("data_transfer") or raw.get("size") or 0)
+    geo_info = raw.get("geolocation") or raw.get("geo")
 
     # Timestamp
     ts_raw = raw.get("timestamp") or raw.get("time") or raw.get("@timestamp")
@@ -164,7 +188,13 @@ def normalize_log(source: str, fmt: str, payload: Any, source_ip: Optional[str] 
     except Exception:
         timestamp = datetime.utcnow()
 
-    severity = _detect_severity(text)
+    # Severity
+    raw_sev = str(raw.get("severity") or "").lower()
+    if raw_sev in SEVERITY_KEYWORDS:
+        severity = SEVERITY_KEYWORDS[raw_sev]
+    else:
+        severity = _detect_severity(text)
+        
     event_type = _detect_event_type(text)
 
     # Tags
@@ -178,14 +208,20 @@ def normalize_log(source: str, fmt: str, payload: Any, source_ip: Optional[str] 
     return NormalizedLog(
         timestamp=timestamp,
         source=source,
-        source_ip=src_ip,
-        destination_ip=dst_ip,
-        user=user,
-        event_type=event_type,
+        source_ip=str(src_ip) if src_ip else None,
+        destination_ip=str(dst_ip) if dst_ip else None,
+        source_system_name=str(src_system) if src_system else None,
+        destination_system_name=str(dst_system) if dst_system else None,
+        user=str(user) if user else None,
+        username=str(username) if username else None,
+        event_type=str(event_type),
+        status=status if status else None,
+        data_transfer=data_transfer,
         action=str(action) if action else None,
         outcome=str(outcome) if outcome else None,
-        severity=severity,
-        message=str(message)[:500],
+        severity=str(severity),
+        message=message[:500],
         raw=raw,
         tags=tags,
+        geolocation=geo_info if isinstance(geo_info, dict) else None
     )

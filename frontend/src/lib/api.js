@@ -66,6 +66,7 @@ export const alertsAPI = {
   updateStatus: (id, status, note) =>
     api.patch(`/api/alerts/${id}/status`, { status, note }),
   delete: (id) => api.delete(`/api/alerts/${id}`),
+  blockIP: (body) => api.post('/api/alerts/block-ip', body),
 };
 
 // ── Reports ─────────────────────────────────────────────────────────

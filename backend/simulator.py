@@ -136,10 +136,26 @@ async def _simulate_loop(db):
     """Generate and process log events in a loop."""
     from utils.pipeline import process_log
 
+    event_count = 0
     while _simulator_running:
         try:
-            # Bias toward threat IPs occasionally (10% chance)
-            use_threat = random.random() < 0.10
+            event_count += 1
+            
+            # --- FLOOD SIMULATION (Every 15 events, flood from one IP) ---
+            if event_count % 15 == 0:
+                flood_ip = "192.168.1.50"
+                print(f"[!] Simulating flood from {flood_ip} to trigger Temporary Block...")
+                for _ in range(12):
+                    await process_log(
+                        source="auth", fmt="json",
+                        payload={"message": "Rapid login attempt", "user": "admin", "status": "failure"},
+                        source_ip=flood_ip, db=db
+                    )
+                    await asyncio.sleep(0.1)
+                continue
+
+            # MIX of normal and threat logs (30% threats)
+            use_threat = random.random() < 0.30 
             ip = random.choice(THREAT_IPS if use_threat else ALL_IPS)
             user = random.choice(USERS)
 
@@ -147,6 +163,11 @@ async def _simulate_loop(db):
             template_config = random.choice(EVENT_TEMPLATES)
             template_fn = random.choice(template_config["templates"])
             payload = template_fn(ip, user)
+
+            # Force high severity for threat IPs to test the engine
+            if use_threat and isinstance(payload, dict):
+                payload["severity"] = "high"
+                payload["risk_score_hint"] = random.randint(75, 95)
 
             await process_log(
                 source=template_config["source"],

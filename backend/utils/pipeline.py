@@ -14,6 +14,7 @@ from engines.risk_scoring import compute_risk_score, classify_risk, should_alert
 from engines.explainable import explain
 from engines.predictive import update_sequence, predict_next
 from engines.attack_graph import update_graph
+from engines.classification import classify_event
 from websocket_manager import broadcast_log, broadcast_alert
 from utils.email_service import trigger_alert_email
 
@@ -28,6 +29,14 @@ def _doc_to_dict(doc) -> dict:
 async def process_log(source: str, fmt: str, payload, source_ip: Optional[str], db) -> dict:
     """Full pipeline: parse → analyze → score → alert → store → broadcast."""
 
+    # 0. Check if IP is blocked
+    if source_ip:
+        blocked_ip = await db.blocked_ips.find_one({"ip": source_ip})
+        if blocked_ip and blocked_ip.get("blocked_until"):
+            if datetime.utcnow() < blocked_ip["blocked_until"]:
+                print(f"IP BLOCKED (Ignoring): {source_ip}")
+                return {"status": "blocked", "ip": source_ip}
+
     # 1. Normalize
     normalized = normalize_log(source, fmt, payload, source_ip)
     log_doc = normalized.model_dump()
@@ -40,17 +49,29 @@ async def process_log(source: str, fmt: str, payload, source_ip: Optional[str], 
     # 3. Threat intelligence
     threat_context = await get_threat_context(log_doc)
 
-    # 4. Historical alert count for this entity
+    # 4. Classification Enrichment
+    classification = await classify_event(log_doc, db)
+    log_doc["severity"] = classification["severity"]
+    log_doc["risk_score"] = classification["risk_score"]
+    log_doc["is_anomaly"] = classification["is_anomaly"] or log_doc.get("is_anomaly", False)
+
+    # 4.5 Historical alert count for this entity
     entity_q = {}
     if log_doc.get("source_ip"):
         entity_q["source_ip"] = log_doc["source_ip"]
     historical = await db.alerts.count_documents(entity_q) if entity_q else 0
 
-    # 5. Risk scoring
+    # 5. Risk scoring (Legacy override/refinement)
     risk_score = compute_risk_score(log_doc, behavioral, threat_context, historical)
     severity = classify_risk(risk_score)
-    log_doc["risk_score"] = risk_score
-    log_doc["severity"] = severity
+    
+    # Final check: If classification found a higher risk, we keep it
+    if log_doc["risk_score"] > risk_score:
+        risk_score = log_doc["risk_score"]
+        severity = log_doc["severity"]
+    else:
+        log_doc["risk_score"] = risk_score
+        log_doc["severity"] = severity
 
     # 6. Prediction
     prediction = predict_next(log_doc)
@@ -71,8 +92,27 @@ async def process_log(source: str, fmt: str, payload, source_ip: Optional[str], 
 
     # 10. Generate alert if warranted
     alert_doc = None
+    status = "open"
+    auto_blocked = False
+    
+    if source_ip:
+        # Check if IP is permanently blocked
+        blocked_entry = await db.blocked_ips.find_one({"ip": source_ip})
+        if blocked_entry:
+            status = "blocked"
+            auto_blocked = True
+
+        if severity in ["high", "critical"] and status != "blocked":
+            status = "blocked"
+            auto_blocked = True
+            await db.blocked_ips.update_one(
+                {"ip": source_ip},
+                {"$set": {"ip": source_ip, "blocked_at": datetime.utcnow(), "reason": "High severity alert"}},
+                upsert=True
+            )
+            print("BLOCKED IP:", source_ip)
+
     if should_alert(risk_score, behavioral.get("is_anomaly", False), threat_context.get("is_known_malicious", False)):
-        threat_cats = threat_context.get("threat_categories", [])
         title = _build_alert_title(log_doc, behavioral, threat_context)
 
         alert_doc = {
@@ -80,22 +120,27 @@ async def process_log(source: str, fmt: str, payload, source_ip: Optional[str], 
             "description": explanation or f"Risk score {risk_score:.0f}/100 on {log_doc.get('event_type')} event",
             "severity": severity,
             "risk_score": risk_score,
-            "status": "open",
-            "source_ip": log_doc.get("source_ip"),
+            "status": status,
+            "source_ip": source_ip,
             "user": log_doc.get("user"),
             "event_type": log_doc.get("event_type"),
             "log_ids": [log_doc["id"]],
             "explanation": explanation,
             "confidence": confidence,
-            "predicted_next": prediction.get("predicted_next_stage"),
-            "mitre_tactics": prediction.get("predicted_tactics", []),
             "timestamp": datetime.utcnow(),
+            "auto_blocked": auto_blocked
         }
+        
         alert_result = await db.alerts.insert_one(alert_doc)
         alert_doc["id"] = str(alert_result.inserted_id)
+        print("ALERT CREATED:", alert_doc["title"])
+        
         alert_doc.pop("_id", None)
         await broadcast_alert(alert_doc)
-        trigger_alert_email(alert_doc)
+        
+        # ONLY send email for HIGH/CRITICAL
+        if severity in ["high", "critical"]:
+            trigger_alert_email(alert_doc)
 
     # 11. Broadcast log
     broadcast_payload = {k: v for k, v in log_doc.items() if k != "_id"}

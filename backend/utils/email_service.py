@@ -1,69 +1,69 @@
-import asyncio
-from email.message import EmailMessage
-import aiosmtplib
-from config import settings
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from datetime import datetime
+import os
+from dotenv import load_dotenv
 
-async def send_alert_email(alert_doc: dict):
-    if not settings.smtp_email or not settings.smtp_password:
-        print("SMTP credentials not configured. Skipping email.")
-        return
+# Load environment variables from .env file
+load_dotenv()
 
-    from db import get_db
-    db = get_db()
-    
-    # Fetch all analysts to receive the alert
-    analysts = await db.users.find({"role": "analyst"}).to_list(100)
-    recipient_emails = [a["email"] for a in analysts]
-    
-    # Always include the configured admin email as a fallback/primary recipient
-    if settings.admin_email and settings.admin_email not in recipient_emails:
-        recipient_emails.append(settings.admin_email)
-    
-    if not recipient_emails:
-        print("No analyst or admin emails found to send alert to.")
-        return
+# STRICT: No hardcoded fallbacks allowed in code
+SMTP_EMAIL = os.getenv("SMTP_EMAIL")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")
 
-    # Extract alert details for the body
-    title = alert_doc.get("title", "Unknown Alert")
-    severity = alert_doc.get("severity", "low").upper()
-    risk_score = alert_doc.get("risk_score", 0)
-    description = alert_doc.get("description", "No description provided.")
-    
-    recommendation = "Immediate investigation required." if severity in ["CRITICAL", "HIGH"] else "Review for potential misconfigurations."
+def send_email(subject, body, to_email):
+    """Synchronous SMTP email sender using environment credentials"""
+    if not SMTP_EMAIL or not SMTP_PASSWORD:
+        print("EMAIL ERROR: SMTP credentials missing in .env. Email cannot be sent.")
+        return False
 
-    body = f"""New Security Alert Detected
----------------------------
-Title: {title}
-Severity: {severity}
-Risk Score: {risk_score:.2f}
+    msg = MIMEMultipart()
+    msg['From'] = SMTP_EMAIL
+    msg['To'] = to_email
+    msg['Subject'] = subject
+    msg.attach(MIMEText(body, 'plain'))
 
-Description:
-{description}
+    try:
+        print("Email sending started")
+        # Using Gmail SMTP as requested
+        server = smtplib.SMTP('smtp.gmail.com', 587)
+        server.starttls() # Secure the connection
+        server.login(SMTP_EMAIL, SMTP_PASSWORD)
+        
+        text = msg.as_string()
+        server.sendmail(SMTP_EMAIL, to_email, text)
+        server.quit()
+        
+        print("Email sent successfully")
+        return True
+    except Exception as e:
+        # Error logging without exposing password
+        print(f"Email failed to send. Error: {str(e)}")
+        return False
 
-Recommendation:
-{recommendation}
-"""
-
-    for email in recipient_emails:
-        msg = EmailMessage()
-        msg["From"] = settings.smtp_email
-        msg["To"] = email
-        msg["Subject"] = f"SIEM Alert: {title} ({severity})"
-        msg.set_content(body)
-
-        try:
-            await aiosmtplib.send(
-                msg,
-                hostname="smtp.gmail.com",
-                port=587,
-                start_tls=True,
-                username=settings.smtp_email,
-                password=settings.smtp_password,
-            )
-            print(f"📧 Alert email sent successfully to {email}")
-        except Exception as e:
-            print(f"❌ Failed to send alert email to {email}: {e}")
-
-# Fire and forget helper
 def trigger_alert_email(alert_doc: dict):
-    asyncio.create_task(send_alert_email(alert_doc))
+    """Trigger email ONLY if severity is HIGH/CRITICAL"""
+    severity = str(alert_doc.get("severity", "")).lower()
+    
+    if severity in ["high", "critical"]:
+        ip = alert_doc.get("source_ip", "Unknown")
+        risk = alert_doc.get("risk_score", 0)
+        time_now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
+        
+        subject = "🚨 HIGH ALERT DETECTED"
+        body = f"""HIGH ALERT DETECTED
+------------------
+Source IP: {ip}
+Risk Score: {risk}
+Timestamp: {time_now}
+
+Message: This IP has been automatically blocked due to high risk activity.
+"""
+        
+        # As per request: Use SMTP_EMAIL as both sender and receiver
+        if SMTP_EMAIL:
+            send_email(subject, body, SMTP_EMAIL)
+    else:
+        # No email sent for low/medium
+        pass

@@ -69,17 +69,23 @@ class NormalizedLog(BaseModel):
     source: str
     source_ip: Optional[str] = None
     destination_ip: Optional[str] = None
+    source_system_name: Optional[str] = None
+    destination_system_name: Optional[str] = None
     user: Optional[str] = None
-    event_type: EventType = EventType.unknown
+    username: Optional[str] = None
+    event_type: Optional[str] = "unknown"
+    status: Optional[str] = None
+    data_transfer: Optional[float] = None
     action: Optional[str] = None
     outcome: Optional[str] = None
-    severity: Severity = Severity.low
+    severity: Optional[str] = "low"
     message: str
     raw: Dict[str, Any] = {}
     tags: List[str] = []
     risk_score: float = 0.0
     is_anomaly: bool = False
     geo: Optional[Dict[str, Any]] = None
+    geolocation: Optional[Dict[str, Any]] = None
 
 
 class LogQueryParams(BaseModel):
