@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authAPI } from '../lib/api';
 import { Shield, Mail, Lock, Eye, EyeOff, AlertCircle, Building2, User, ChevronDown, ArrowLeft } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 const ROLES = [
   { value: 'admin', label: 'Admin' },
@@ -13,7 +14,8 @@ const ALLOWED_GMAILS = [
   'deekshas1206@gmail.com',
   'buharshitha5@gmail.com',
   'dhanyah725@gmail.com',
-  'deekshassss66@gmail.com'
+  'deekshassss66@gmail.com',
+  'dhanyah0614@gmail.com'
 ];
 
 export default function RegisterPage() {
@@ -90,43 +92,45 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden"
-      style={{ background: '#0a0e1a' }}>
+    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-[var(--bg-primary)] font-['Inter']">
 
       {/* Background */}
-      <div className="absolute inset-0 opacity-[0.03]"
+      <div className="absolute inset-0 opacity-[0.05]"
         style={{
-          backgroundImage: 'linear-gradient(rgba(59,130,246,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(59,130,246,0.5) 1px, transparent 1px)',
+          backgroundImage: 'linear-gradient(var(--accent-blue) 1px, transparent 1px), linear-gradient(90deg, var(--accent-blue) 1px, transparent 1px)',
           backgroundSize: '40px 40px',
         }} />
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full opacity-10"
-        style={{ background: 'radial-gradient(circle, #3b82f6, transparent)', filter: 'blur(60px)' }} />
-      <div className="absolute bottom-1/4 right-1/4 w-64 h-64 rounded-full opacity-10"
-        style={{ background: 'radial-gradient(circle, #8b5cf6, transparent)', filter: 'blur(60px)' }} />
+      <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full opacity-20"
+        style={{ background: 'radial-gradient(circle, var(--accent-blue), transparent)', filter: 'blur(80px)' }} />
+      <div className="absolute bottom-1/4 right-1/4 w-64 h-64 rounded-full opacity-20"
+        style={{ background: 'radial-gradient(circle, var(--accent-purple), transparent)', filter: 'blur(80px)' }} />
 
-      <div className="relative z-10 w-full max-w-md p-8">
+      <motion.div 
+        initial={{ opacity: 0, y: 30 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: "easeOut" }}
+        className="relative z-10 w-full max-w-md p-8"
+      >
         {/* Back link */}
-        <button onClick={() => navigate('/')} className="flex items-center gap-1.5 text-xs font-semibold mb-6 transition-colors hover:text-blue-400"
-          style={{ color: '#64748b' }}>
+        <button onClick={() => navigate('/')} className="flex items-center gap-1.5 text-xs font-semibold mb-6 transition-colors hover:text-[var(--accent-blue)] text-[var(--text-muted)]">
           <ArrowLeft size={14} /> Back to Home
         </button>
 
         {/* Logo */}
         <div className="flex items-center justify-center gap-3 mb-8">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center"
-            style={{ background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)' }}>
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-gradient-to-br from-[#00d4ff] to-[#7c3aed] shadow-lg shadow-[#00d4ff]/20">
             <Shield size={24} color="white" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold" style={{ background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>NexGen SIEM</h1>
-            <p className="text-xs" style={{ color: '#64748b' }}>Create your account</p>
+            <h1 className="text-2xl font-bold font-['Syne'] gradient-text">AegisCore</h1>
+            <p className="text-xs text-[var(--text-secondary)]">Create your account</p>
           </div>
         </div>
 
         {/* Card */}
-        <div className="rounded-2xl p-8" style={{ background: 'rgba(15,23,42,0.8)', border: '1px solid rgba(148,163,184,0.1)', backdropFilter: 'blur(12px)' }}>
-          <h2 className="text-lg font-semibold mb-1" style={{ color: '#e2e8f0' }}>Get Started</h2>
-          <p className="text-sm mb-6" style={{ color: '#64748b' }}>Register to access the security platform</p>
+        <div className="glass-bright rounded-2xl p-8 shadow-2xl shadow-black/50">
+          <h2 className="text-lg font-bold mb-1 text-[var(--text-primary)] font-['Syne']">Get Started</h2>
+          <p className="text-sm mb-6 text-[var(--text-secondary)]">Register to access the security platform</p>
 
           {error && (
             <div className="flex items-center gap-2 mb-4 p-3 rounded-lg"
@@ -224,8 +228,8 @@ export default function RegisterPage() {
             </div>
 
             <button type="submit" disabled={loading}
-              className="btn w-full justify-center mt-4 py-3 rounded-xl text-sm font-bold transition-all hover:scale-[1.01] active:scale-[0.99]"
-              style={{ background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', color: 'white', opacity: loading ? 0.7 : 1 }}>
+              className="btn-primary w-full justify-center mt-6 py-3 rounded-xl text-sm font-bold transition-all hover:scale-[1.01] active:scale-[0.99]"
+              style={{ opacity: loading ? 0.7 : 1 }}>
               {loading ? (
                 <span className="flex items-center gap-2">
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -237,12 +241,12 @@ export default function RegisterPage() {
             </button>
           </form>
 
-          <p className="text-sm text-center mt-6" style={{ color: '#64748b' }}>
+          <p className="text-sm text-center mt-6 text-[var(--text-muted)]">
             Already have an account?{' '}
-            <Link to="/login" className="font-semibold hover:underline" style={{ color: '#3b82f6' }}>Sign In</Link>
+            <Link to="/login" className="font-semibold text-[var(--accent-blue)] hover:underline">Sign In</Link>
           </p>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

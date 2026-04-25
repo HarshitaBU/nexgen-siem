@@ -140,7 +140,14 @@ async def process_log(source: str, fmt: str, payload, source_ip: Optional[str], 
         
         # ONLY send email for HIGH/CRITICAL
         if severity in ["high", "critical"]:
-            trigger_alert_email(alert_doc)
+            try:
+                users_cursor = db.users.find({}, {"email": 1})
+                users = await users_cursor.to_list(length=None)
+                user_emails = [u["email"] for u in users if "email" in u and u["email"]]
+                trigger_alert_email(alert_doc, user_emails)
+            except Exception as e:
+                print(f"Error fetching users for email alert: {e}")
+                trigger_alert_email(alert_doc)
 
     # 11. Broadcast log
     broadcast_payload = {k: v for k, v in log_doc.items() if k != "_id"}

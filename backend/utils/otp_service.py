@@ -113,9 +113,14 @@ async def send_otp_email(email: str, otp: str):
         )
         print(f"📧 OTP email sent to {email}")
     except Exception as e:
-        print(f"❌ Failed to send OTP email to {email}: {e}")
-        # Still print OTP for dev fallback
-        print(f"⚠️  Fallback — OTP for {email}: {otp}")
+        error_msg = str(e)
+        if "5.4.5" in error_msg or "Daily user sending limit exceeded" in error_msg:
+            print(f"⚠️  ALERT: Gmail Daily Sending Limit Reached. Cannot send OTP email to {email}.")
+        else:
+            print(f"❌ Failed to send OTP email to {email}: {e}")
+        
+        # Always provide the OTP in console as a developer/admin fallback
+        print(f"🔑 MANUAL FALLBACK — OTP for {email}: {otp}")
 
 
 async def create_and_send_otp(email: str) -> str:

@@ -48,7 +48,7 @@ export default function SettingsPage() {
       <TopBar title="Settings" subtitle="System configuration & status"
         onRefresh={fetchStatus} lastUpdated={lastUpdated} />
 
-      <div className="flex-1 overflow-y-auto p-6 space-y-5">
+      <div className="flex-1 overflow-y-auto p-6 space-y-6">
         {/* System health */}
         <div className="glass rounded-xl p-5" style={{ border: '1px solid var(--border)' }}>
           <div className="flex items-center gap-2 mb-4">

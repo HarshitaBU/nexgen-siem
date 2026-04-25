@@ -85,7 +85,7 @@ export default function AlertsPage() {
       <TopBar title="Alerts" subtitle={`${total} alerts matching filters`}
         onRefresh={fetchAlerts} lastUpdated={lastUpdated} />
 
-      <div className="flex-1 overflow-y-auto p-6 space-y-5">
+      <div className="flex-1 overflow-y-auto p-6 space-y-6">
         {/* Stat cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {statCards.map(({ label, value, icon: Icon, color }) => (

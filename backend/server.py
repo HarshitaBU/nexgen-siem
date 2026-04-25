@@ -7,7 +7,10 @@ import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
+import os
+import json
+from datetime import datetime
 
 from config import settings
 from db import connect_db, disconnect_db, get_db
@@ -119,6 +122,49 @@ async def simulator_stop():
 @app.get("/api/simulator/status", dependencies=[Depends(get_current_user)])
 async def simulator_status():
     return {"running": is_running(), "ws_connections": manager.connection_count}
+
+
+@app.get("/api/admin/export-db")
+async def export_db():
+    """Exports the live in-memory database to a JSON file for inspection."""
+    db = get_db()
+    
+    snapshot = {
+        "export_time": datetime.utcnow().isoformat(),
+        "platform": "AegisCore SIEM",
+        "collections": {}
+    }
+    
+    # Export Users
+    users = await db.users.find({}, {"password": 0}).to_list(100)
+    for u in users: u["_id"] = str(u["_id"])
+    snapshot["collections"]["users"] = users
+    
+    # Export Logs
+    logs = await db.logs.find().sort("timestamp", -1).limit(100).to_list(100)
+    for l in logs: 
+        l["_id"] = str(l["_id"])
+        if isinstance(l.get("timestamp"), datetime):
+            l["timestamp"] = l["timestamp"].isoformat()
+    snapshot["collections"]["logs"] = logs
+    
+    # Export Alerts
+    alerts = await db.alerts.find().sort("timestamp", -1).limit(50).to_list(50)
+    for a in alerts:
+        a["_id"] = str(a["_id"])
+        if isinstance(a.get("timestamp"), datetime):
+            a["timestamp"] = a["timestamp"].isoformat()
+    snapshot["collections"]["alerts"] = alerts
+    
+    output_path = "database_snapshot.json"
+    with open(output_path, "w") as f:
+        json.dump(snapshot, f, indent=2)
+    
+    return {"message": "Database exported successfully", "file": output_path, "counts": {
+        "users": len(users),
+        "logs": len(logs),
+        "alerts": len(alerts)
+    }}
 
 
 # ──────────────────────────── Error Handlers ────────────────────────────

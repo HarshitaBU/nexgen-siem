@@ -63,7 +63,8 @@ ALLOWED_INDIVIDUAL_EMAILS = {
     "deekshas1206@gmail.com",
     "buharshitha5@gmail.com",
     "dhanyah725@gmail.com",
-    "deekshassss66@gmail.com"
+    "deekshassss66@gmail.com",
+    "dhanyah0614@gmail.com",
 }
 
 

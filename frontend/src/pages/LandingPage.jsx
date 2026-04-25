@@ -1,185 +1,397 @@
-import { useNavigate } from 'react-router-dom';
-import {
-  Shield, BarChart3, GitBranch, Brain, Bot, Play, FileText,
-  ArrowRight, Sparkles, Lock, Zap
-} from 'lucide-react';
+import { motion, useScroll, useTransform, AnimatePresence } from "framer-motion";
+import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
 
-const FEATURES = [
+/* ─── DATA ─────────────────────────────────────────────────────────────── */
+const features = [
   {
-    icon: BarChart3,
-    title: 'Real-Time Dashboard',
-    desc: 'Monitor live metrics, threat visualization, and security posture at a glance with dynamic charts and KPIs.',
-    color: '#3b82f6',
-    gradient: 'from-blue-500/20 to-blue-600/5',
+    title: "Real-Time Threat Monitoring",
+    desc: "Continuously monitor logs and detect suspicious activities the instant they arise.",
+    icon: "◈",
+    accent: "#00d4ff",
+    tag: "LIVE",
+    image: " https://media.assettype.com/analyticsinsight%2F2025-11-17%2Fyai8f9ac%2F247-Threat-Monitoring-Made-Easy-with-Managed-Detection-and-Response.jpg?w=480&auto=format%2Ccompress&fit=max"
   },
   {
-    icon: GitBranch,
-    title: 'Attack Graph',
-    desc: 'Visualize relationships between entities, lateral movement paths, and attack chain progressions.',
-    color: '#10b981',
-    gradient: 'from-emerald-500/20 to-emerald-600/5',
+    title: "Predictive Engine",
+    desc: "AI-driven forecasting surfaces threats before they materialize.",
+    icon: "⬡",
+    accent: "#7c3aed",
+    tag: "AI",
+    image: " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRtanXKUcAw1U9KYcM8PTwPDX5PC_RjtwtOcw&s"
   },
   {
-    icon: Brain,
-    title: 'Predictive Engine',
-    desc: 'AI-powered risk forecasting using Isolation Forest to predict future attacks before they happen.',
-    color: '#8b5cf6',
-    gradient: 'from-violet-500/20 to-violet-600/5',
+    title: "Attack Graph",
+    desc: "Visualize attack paths, entity relationships, and lateral movement vectors.",
+    icon: "◎",
+    accent: "#10b981",
+    tag: "VISUAL",
+    image: "https://cdn.dribbble.com/userupload/3363467/file/original-b42e7d6fd44562f43de9b43921911465.png?format=webp&resize=400x300&vertical=center"
   },
   {
-    icon: Bot,
-    title: 'AI Copilot',
-    desc: 'Gemini-powered security assistant that analyzes logs, predicts threats, and recommends actions in real-time.',
-    color: '#ec4899',
-    gradient: 'from-pink-500/20 to-pink-600/5',
+    title: "AI Security Copilot",
+    desc: "Smart assistant delivering real-time threat insights and remediation steps.",
+    icon: "✦",
+    accent: "#f59e0b",
+    tag: "COPILOT",
+    image: " https://yourtechdiet.com/wp-content/uploads/2025/07/AI-Copilot.jpg"
   },
   {
-    icon: Play,
-    title: 'Threat Simulation',
-    desc: 'Interactive mitigation testing — simulate blocking IPs, enabling MFA, and quarantining hosts.',
-    color: '#f59e0b',
-    gradient: 'from-amber-500/20 to-amber-600/5',
+    title: "Automated Reporting",
+    desc: "Generate executive-ready risk reports instantly with one click.",
+    icon: "▣",
+    accent: "#ef4444",
+    tag: "AUTO",
+    image: " https://img.freepik.com/premium-vector/business-document-concept-documents-folder-financial-report-with-graphs-pen-vector-illustration-flat-style_165488-3162.jpg"
   },
   {
-    icon: FileText,
-    title: 'Incident Reports',
-    desc: 'Auto-generated DOCX reports with executive summaries, risk assessments, and response recommendations.',
-    color: '#06b6d4',
-    gradient: 'from-cyan-500/20 to-cyan-600/5',
-  },
+    title: "Defense Simulation",
+    desc: "Run adversarial simulations to stress-test your defense posture.",
+    icon: "◉",
+    accent: "#06b6d4",
+    tag: "SIM",
+    image: " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRO5Ios_60PPnajF-Ig5nByx9b_PZdCWKClmQ&s"
+  }
 ];
 
+const stats = [
+  { value: 99.97, label: "Uptime SLA", suffix: "%" },
+  { value: 2.4, label: "Avg Detection", suffix: "ms" },
+  { value: 500, label: "Enterprise Clients", suffix: "+" },
+  { value: 1.2, label: "Threats Blocked Daily", suffix: "B" }
+];
+
+const threatFeed = [
+  { type: "BLOCKED", msg: "SQL injection attempt from 185.220.101.42", time: "0s ago", color: "#ef4444" },
+  { type: "ALERT", msg: "Unusual login from IP 103.45.67.89 flagged", time: "3s ago", color: "#f59e0b" },
+  { type: "BLOCKED", msg: "DDoS vector neutralized — 42k req/s", time: "7s ago", color: "#ef4444" },
+  { type: "INFO", msg: "Threat model updated: CVE-2026-1337 patched", time: "12s ago", color: "#00d4ff" },
+  { type: "BLOCKED", msg: "Brute-force attack stopped — 192.168.1.204", time: "18s ago", color: "#ef4444" },
+];
+
+/* ─── HELPERS ───────────────────────────────────────────────────────────── */
+function hexToRgb(hex) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `${r},${g},${b}`;
+}
+
+/* ─── PARTICLE CANVAS ───────────────────────────────────────────────────── */
+function ParticleCanvas() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas.getContext("2d");
+    let animId;
+    const W = canvas.width = window.innerWidth;
+    const H = canvas.height = window.innerHeight;
+    const pts = Array.from({ length: 80 }, () => ({
+      x: Math.random() * W, y: Math.random() * H,
+      vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4,
+      r: Math.random() * 1.5 + 0.5
+    }));
+    const draw = () => {
+      ctx.clearRect(0, 0, W, H);
+      pts.forEach(p => {
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0 || p.x > W) p.vx *= -1;
+        if (p.y < 0 || p.y > H) p.vy *= -1;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(0,212,255,0.5)";
+        ctx.fill();
+      });
+      pts.forEach((a, i) => pts.slice(i + 1).forEach(b => {
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d < 120) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = `rgba(0,212,255,${0.15 * (1 - d / 120)})`;
+          ctx.lineWidth = 0.5;
+          ctx.stroke();
+        }
+      }));
+      animId = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(animId);
+  }, []);
+  return <canvas ref={ref} style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />;
+}
+
+/* ─── TYPEWRITER ────────────────────────────────────────────────────────── */
+function Typewriter({ texts, speed = 60 }) {
+  const [idx, setIdx] = useState(0);
+  const [displayed, setDisplayed] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  useEffect(() => {
+    const target = texts[idx];
+    let timeout;
+    if (!deleting && displayed.length < target.length) {
+      timeout = setTimeout(() => setDisplayed(target.slice(0, displayed.length + 1)), speed);
+    } else if (!deleting && displayed.length === target.length) {
+      timeout = setTimeout(() => setDeleting(true), 2200);
+    } else if (deleting && displayed.length > 0) {
+      timeout = setTimeout(() => setDisplayed(displayed.slice(0, -1)), speed / 2);
+    } else if (deleting && displayed.length === 0) {
+      setDeleting(false);
+      setIdx((idx + 1) % texts.length);
+    }
+    return () => clearTimeout(timeout);
+  }, [displayed, deleting, idx, texts, speed]);
+  return (
+    <span style={{ color: "#00d4ff" }}>
+      {displayed}
+      <span style={{ animation: "blink 1s step-end infinite", opacity: 1 }}>|</span>
+    </span>
+  );
+}
+
+/* ─── STAT COUNTER ──────────────────────────────────────────────────────── */
+function StatCounter({ value, suffix }) {
+  const [count, setCount] = useState(0);
+  const ref = useRef(null);
+  useEffect(() => {
+    const obs = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      let start = 0;
+      const step = value / 60;
+      const t = setInterval(() => {
+        start = Math.min(start + step, value);
+        setCount(start);
+        if (start >= value) clearInterval(t);
+      }, 16);
+      obs.disconnect();
+    }, { threshold: 0.5 });
+    if (ref.current) obs.observe(ref.current);
+    return () => obs.disconnect();
+  }, [value]);
+  const display = value % 1 === 0 ? Math.round(count) : count.toFixed(1);
+  return <span ref={ref}>{display}{suffix}</span>;
+}
+
+/* ─── THREAT FEED ───────────────────────────────────────────────────────── */
+function ThreatFeed() {
+  const [items, setItems] = useState(threatFeed);
+  useEffect(() => {
+    const t = setInterval(() => {
+      setItems(prev => [
+        { ...prev[Math.floor(Math.random() * prev.length)], time: "just now" },
+        ...prev.slice(0, 4)
+      ]);
+    }, 3500);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <div style={{
+      background: "rgba(0,10,20,0.85)", border: "1px solid rgba(0,212,255,0.2)",
+      borderRadius: 12, padding: "16px", fontFamily: "'JetBrains Mono', monospace",
+      fontSize: 11, backdropFilter: "blur(12px)"
+    }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+        <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#ef4444", animation: "pulse 1.5s infinite", display: "inline-block" }} />
+        <span style={{ color: "#00d4ff", letterSpacing: 2, fontSize: 10 }}>LIVE THREAT FEED</span>
+      </div>
+      <AnimatePresence mode="popLayout">
+        {items.map((item, i) => (
+          <motion.div key={`${item.msg}-${i}`}
+            initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0 }} transition={{ duration: 0.3 }}
+            style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "5px 0", borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
+            <span style={{ color: item.color, minWidth: 52, fontSize: 9, fontWeight: 700, letterSpacing: 1, marginTop: 1 }}>[{item.type}]</span>
+            <span style={{ color: "rgba(200,220,240,0.75)", flex: 1 }}>{item.msg}</span>
+            <span style={{ color: "rgba(100,130,160,0.6)", minWidth: 50, textAlign: "right" }}>{item.time}</span>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/* ─── FEATURE CARD ──────────────────────────────────────────────────────── */
+function FeatureCard({ f, i }) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 30 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      transition={{ delay: i * 0.07, duration: 0.5 }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        position: "relative", borderRadius: 14, overflow: "hidden",
+        background: hovered
+          ? `linear-gradient(135deg, rgba(0,10,25,0.95) 0%, rgba(${hexToRgb(f.accent)},0.08) 100%)`
+          : "rgba(4,14,30,0.7)",
+        border: `1px solid ${hovered ? f.accent + "60" : "rgba(0,212,255,0.12)"}`,
+        backdropFilter: "blur(16px)",
+        cursor: "default",
+        transition: "all 0.3s ease",
+        boxShadow: hovered ? `0 0 30px ${f.accent}20, inset 0 0 30px ${f.accent}08` : "none"
+      }}
+    >
+      {/* image with overlay */}
+      <div style={{ position: "relative", height: 160, overflow: "hidden" }}>
+        <img
+          src={f.image}
+          alt={f.title}
+          style={{
+            width: "100%", height: "100%", objectFit: "cover",
+            transform: hovered ? "scale(1.1)" : "scale(1)",
+            transition: "transform 0.6s cubic-bezier(0.33, 1, 0.68, 1)",
+            opacity: 0.55
+          }}
+        />
+        <div style={{
+          position: "absolute", inset: 0,
+          background: `linear-gradient(to bottom, transparent, rgba(4,14,30,1))`
+        }} />
+      </div>
+
+      {/* top bar accent */}
+      <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, background: hovered ? `linear-gradient(90deg, transparent, ${f.accent}, transparent)` : "transparent", transition: "all 0.3s" }} />
+
+      <div style={{ padding: "0 24px 26px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16, marginTop: -20, position: "relative", zIndex: 2 }}>
+          <span style={{ fontSize: 28, color: f.accent, lineHeight: 1, textShadow: hovered ? `0 0 15px ${f.accent}` : "none" }}>{f.icon}</span>
+          <span style={{
+            fontSize: 9, fontFamily: "'JetBrains Mono', monospace", letterSpacing: 2,
+            color: f.accent, border: `1px solid ${f.accent}50`, padding: "2px 7px", borderRadius: 4,
+            background: "rgba(2,11,24,0.9)"
+          }}>{f.tag}</span>
+        </div>
+
+        <h3 style={{ margin: "0 0 8px", fontSize: 15, fontWeight: 600, fontFamily: "'Syne', sans-serif", color: "rgba(230,240,255,0.95)", letterSpacing: 0.3 }}>
+          {f.title}
+        </h3>
+        <p style={{ margin: 0, fontSize: 13, color: "rgba(140,170,200,0.75)", lineHeight: 1.65 }}>{f.desc}</p>
+
+        <div style={{ marginTop: 20, display: "flex", alignItems: "center", gap: 6 }}>
+          <span style={{ fontSize: 12, color: f.accent, fontFamily: "'JetBrains Mono', monospace" }}>EXPLORE</span>
+          <span style={{ color: f.accent, fontSize: 14 }}>→</span>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+/* ─── MAIN COMPONENT ────────────────────────────────────────────────────── */
 export default function LandingPage() {
   const navigate = useNavigate();
+  const { scrollY } = useScroll();
+  const heroY = useTransform(scrollY, [0, 400], [0, -80]);
+  const heroOp = useTransform(scrollY, [0, 350], [1, 0]);
 
   return (
-    <div className="min-h-screen bg-[#030712] text-slate-200 selection:bg-blue-500/30 selection:text-blue-200 overflow-x-hidden font-sans">
-      
-      {/* Background Subtle Gradient */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#020617] via-[#020617] to-[#0f172a] pointer-events-none -z-10" />
-      
-      {/* GLOBAL WRAPPER */}
-      <div className="max-w-7xl mx-auto px-6">
-        
-        {/* NAVBAR */}
-        <nav className="sticky top-0 z-50 flex items-center justify-between px-6 py-4 backdrop-blur-md bg-black/40 border-b border-white/5 -mx-6">
-          <div className="flex items-center gap-3 cursor-pointer group" onClick={() => navigate('/')}>
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg shadow-blue-500/20 group-hover:scale-105 transition-transform">
-              <Shield size={20} className="text-white" />
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap');
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+        @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.4)} }
+        @keyframes scanline { 0% { top: -5% } 100% { top: 105% } }
+        @keyframes gridPulse { 0%,100%{opacity:0.12} 50%{opacity:0.2} }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background: #020b18; }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: #020b18; }
+        ::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.3); border-radius: 4px; }
+      `}</style>
+
+      <div style={{ minHeight: "100vh", background: "#020b18", color: "#fff", fontFamily: "'Syne', sans-serif", overflowX: "hidden", position: "relative" }}>
+
+        <div style={{
+          position: "fixed", inset: 0, pointerEvents: "none", zIndex: 0,
+          backgroundImage: `linear-gradient(rgba(0,212,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(0,212,255,0.06) 1px, transparent 1px)`,
+          backgroundSize: "50px 50px", animation: "gridPulse 4s ease-in-out infinite"
+        }} />
+
+        <div style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none" }}><ParticleCanvas /></div>
+
+        <div style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 1, overflow: "hidden", opacity: 0.03 }}>
+          <div style={{ position: "absolute", left: 0, right: 0, height: "15%", background: "linear-gradient(180deg, transparent, rgba(0,212,255,0.8), transparent)", animation: "scanline 8s linear infinite" }} />
+        </div>
+
+        {/* ── NAVBAR ── */}
+        <motion.nav initial={{ y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} style={{ position: "sticky", top: 0, zIndex: 100, display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 48px", background: "rgba(2,11,24,0.8)", backdropFilter: "blur(20px)", borderBottom: "1px solid rgba(0,212,255,0.12)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ width: 32, height: 32, border: "2px solid #00d4ff", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
+              <div style={{ width: 10, height: 10, background: "#00d4ff", borderRadius: 2, boxShadow: "0 0 10px #00d4ff" }} />
             </div>
-            <div>
-              <span className="text-xl font-bold text-white">NexGen SIEM</span>
-              <p className="text-[10px] text-slate-500 font-black tracking-widest uppercase -mt-0.5">AI-POWERED SECURITY</p>
-            </div>
+            <span style={{ fontSize: 18, fontWeight: 800, letterSpacing: 1, color: "#fff" }}>AEGIS<span style={{ color: "#00d4ff" }}>CORE</span></span>
           </div>
-          <div className="flex items-center gap-6">
-            <button onClick={() => navigate('/login')} className="text-sm font-semibold text-slate-400 hover:text-white transition-colors">
-              Login
-            </button>
-            <button onClick={() => navigate('/register')} className="px-5 py-2.5 rounded-xl border border-white/20 text-white text-sm font-bold hover:bg-white hover:text-black transition-all hover:scale-[1.02] active:scale-[0.98]">
-              Get Started <ArrowRight size={14} className="inline ml-1" />
-            </button>
+          <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+            <button onClick={() => navigate("/login")} style={{ background: "none", border: "none", color: "rgba(200,220,240,0.7)", fontSize: 14, cursor: "pointer", fontFamily: "'Syne', sans-serif", padding: "8px 16px", borderRadius: 8 }}>Sign In</button>
+            <motion.button whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }} onClick={() => navigate("/register")} style={{ padding: "9px 22px", background: "linear-gradient(135deg, #0891b2, #0e7490)", border: "1px solid rgba(0,212,255,0.4)", color: "#fff", fontSize: 14, cursor: "pointer", fontFamily: "'Syne', sans-serif", fontWeight: 600, borderRadius: 10, letterSpacing: 0.5, boxShadow: "0 0 20px rgba(0,212,255,0.2)" }}>Get Started →</motion.button>
           </div>
-        </nav>
+        </motion.nav>
 
-        {/* HERO SECTION */}
-        <section className="relative py-24">
-          <div className="flex flex-col items-center text-center max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-400/10 border border-cyan-400/20 text-cyan-400 text-xs font-semibold mb-8">
-              <Sparkles size={12} /> Powered by Google Gemini AI
-            </div>
+        {/* ── HERO ── */}
+        <motion.section style={{ y: heroY, opacity: heroOp }}>
+          <div style={{ position: "relative", zIndex: 2, maxWidth: 900, margin: "0 auto", padding: "100px 24px 60px", textAlign: "center" }}>
+            <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 }} style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "rgba(0,212,255,0.08)", border: "1px solid rgba(0,212,255,0.25)", padding: "6px 16px", borderRadius: 20, marginBottom: 32 }}>
+              <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#10b981", boxShadow: "0 0 8px #10b981" }} />
+              <span style={{ fontSize: 11, fontFamily: "'JetBrains Mono', monospace", color: "#00d4ff", letterSpacing: 2 }}>NEXT-GEN SECURITY PLATFORM</span>
+            </motion.div>
+            <motion.h1 initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.7 }} style={{ fontSize: "clamp(44px, 7vw, 80px)", fontWeight: 800, lineHeight: 1.08, letterSpacing: -1, marginBottom: 20 }}>
+              Defend Against <span style={{ display: "block", minHeight: "1.1em" }}><Typewriter texts={["Zero-Day Threats", "Advanced Persistent Threats", "Insider Attacks", "Supply Chain Risks"]} speed={55} /></span>
+            </motion.h1>
+            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} style={{ fontSize: 17, color: "rgba(140,170,200,0.8)", maxWidth: 560, margin: "0 auto 40px", lineHeight: 1.7 }}>AI-powered security event monitoring and threat intelligence — detect, predict, and neutralize attacks before they breach your perimeter.</motion.p>
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.65 }} style={{ display: "flex", gap: 14, justifyContent: "center", flexWrap: "wrap" }}>
+              <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.97 }} onClick={() => navigate("/register")} style={{ padding: "14px 32px", background: "linear-gradient(135deg, #0891b2 0%, #7c3aed 100%)", border: "none", color: "#fff", fontSize: 15, cursor: "pointer", fontFamily: "'Syne', sans-serif", fontWeight: 700, borderRadius: 12, boxShadow: "0 0 40px rgba(0,212,255,0.25)" }}>Start Free Trial →</motion.button>
+              <motion.button whileHover={{ scale: 1.05, borderColor: "rgba(0,212,255,0.6)" }} whileTap={{ scale: 0.97 }} onClick={() => navigate("/login")} style={{ padding: "14px 32px", background: "rgba(0,212,255,0.06)", border: "1px solid rgba(0,212,255,0.25)", color: "rgba(200,225,255,0.9)", fontSize: 15, cursor: "pointer", fontFamily: "'Syne', sans-serif", fontWeight: 600, borderRadius: 12 }}>View Demo</motion.button>
+            </motion.div>
+          </div>
+          <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8, duration: 0.7 }} style={{ maxWidth: 720, margin: "0 auto 100px", padding: "0 24px", position: "relative", zIndex: 2 }}>
+            <ThreatFeed />
+          </motion.div>
+        </motion.section>
 
-            <h1 className="text-6xl md:text-7xl font-bold leading-tight tracking-tight text-white text-center">
-              Next-Gen AI Powered
-              <div className="mt-2 bg-clip-text text-transparent bg-gradient-to-r from-pink-500 to-rose-500">
-                SIEM Platform
-              </div>
-            </h1>
-
-            <p className="text-lg text-gray-400 mt-6 max-w-2xl leading-relaxed">
-              Real-time threat detection, prediction & response.
-              <br />Protect your organization with AI-driven security intelligence.
-            </p>
-
-            <div className="flex justify-center gap-4 mt-8">
-              <button onClick={() => navigate('/register')} className="px-8 py-4 rounded-xl bg-gradient-to-r from-pink-600 to-rose-600 text-white text-sm font-bold shadow-xl shadow-pink-500/25 hover:shadow-pink-500/40 transition-all hover:scale-[1.02] flex items-center gap-2">
-                <Zap size={16} /> Start Free
-              </button>
-              <button onClick={() => navigate('/login')} className="px-8 py-4 rounded-xl bg-white/5 border border-white/10 text-white text-sm font-bold hover:bg-white/10 transition-all flex items-center gap-2">
-                <Lock size={16} /> Sign In
-              </button>
-            </div>
-
-            {/* STATS SECTION */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-20 w-full max-w-4xl mx-auto pt-12 border-t border-white/5">
-              {[
-                { value: '99.9%', label: 'Uptime SLA' },
-                { value: '<1s', label: 'Detection Speed' },
-                { value: 'AI', label: 'Gemini Powered' },
-                { value: '24/7', label: 'Monitoring' },
-              ].map(({ value, label }) => (
-                <div key={label} className="bg-white/5 border border-white/10 rounded-xl py-5 text-center transition-colors hover:bg-white/[0.07]">
-                  <div className="text-2xl font-bold text-white tracking-tight">{value}</div>
-                  <div className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-1">{label}</div>
-                </div>
+        {/* ── STATS ── */}
+        <section style={{ padding: "60px 24px", position: "relative", zIndex: 2 }}>
+          <div style={{ maxWidth: 1000, margin: "0 auto", background: "rgba(0,8,20,0.6)", border: "1px solid rgba(0,212,255,0.12)", borderRadius: 20, padding: "48px", backdropFilter: "blur(20px)" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 32 }}>
+              {stats.map((s, i) => (
+                <motion.div key={i} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.08 }} style={{ textAlign: "center" }}>
+                  <div style={{ fontSize: 42, fontWeight: 800, color: "#00d4ff", letterSpacing: -1, lineHeight: 1, textShadow: "0 0 30px rgba(0,212,255,0.5)" }}>
+                    <StatCounter value={s.value} suffix={s.suffix} />
+                  </div>
+                  <div style={{ marginTop: 8, fontSize: 12, fontFamily: "'JetBrains Mono', monospace", color: "rgba(120,150,180,0.7)", letterSpacing: 2, textTransform: "uppercase" }}>{s.label}</div>
+                </motion.div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* FEATURES SECTION */}
-        <section className="py-24 mt-24">
-          <div className="text-center space-y-4">
-            <h2 className="text-center text-4xl md:text-5xl font-bold text-white tracking-tight">
-              Everything you need for
-              <span className="bg-clip-text text-transparent bg-gradient-to-r from-pink-500 to-rose-500"> modern security</span>
-            </h2>
-            <p className="text-center text-gray-400 mt-4 max-w-2xl mx-auto text-sm leading-relaxed">
-              Built for SOC teams who demand real-time intelligence and automated response.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mt-14">
-            {FEATURES.map(({ icon: Icon, title, desc, color }) => (
-              <div key={title} className="group relative p-6 rounded-2xl bg-white/5 border border-white/10 h-full flex flex-col justify-between space-y-4 hover:-translate-y-1 hover:border-white/20 transition-all duration-300">
-                <div>
-                  <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-6 transition-transform duration-500 group-hover:rotate-6" style={{ background: `${color}15`, border: `1px solid ${color}30` }}>
-                    <Icon size={24} style={{ color }} />
-                  </div>
-                  <h3 className="text-xl font-bold text-white">{title}</h3>
-                  <p className="text-sm leading-relaxed text-gray-400">{desc}</p>
-                </div>
-                <div className="pt-4 flex items-center gap-2 text-xs font-bold transition-all group-hover:gap-3" style={{ color }}>
-                  Explore Feature <ArrowRight size={14} />
-                </div>
-              </div>
-            ))}
+        {/* ── FEATURES ── */}
+        <section style={{ padding: "80px 24px 100px", maxWidth: 1200, margin: "0 auto", position: "relative", zIndex: 2 }}>
+          <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} style={{ textAlign: "center", marginBottom: 64 }}>
+            <span style={{ fontSize: 11, fontFamily: "'JetBrains Mono', monospace", color: "#00d4ff", letterSpacing: 3, display: "block", marginBottom: 16 }}>// PLATFORM CAPABILITIES</span>
+            <h2 style={{ fontSize: "clamp(28px, 4vw, 46px)", fontWeight: 800, letterSpacing: -0.5, lineHeight: 1.1 }}>Every weapon you need<br /><span style={{ color: "rgba(120,150,200,0.6)" }}>in one arsenal</span></h2>
+          </motion.div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 18 }}>
+            {features.map((f, i) => <FeatureCard key={i} f={f} i={i} />)}
           </div>
         </section>
 
-        {/* CTA SECTION */}
-        <section className="py-24 mt-28">
-          <div className="max-w-4xl mx-auto text-center px-6">
-            <div className="mx-auto text-center flex flex-col items-center justify-center rounded-[2.5rem] px-10 py-14 bg-gradient-to-r from-purple-600/20 to-blue-600/20 border border-white/10 backdrop-blur-3xl relative overflow-hidden">
-              <div className="absolute inset-0 bg-black/20 -z-10" />
-              <h2 className="text-3xl md:text-4xl font-bold text-white tracking-tight text-center w-full">Ready to secure your network?</h2>
-              <p className="text-center mt-4 text-gray-400 text-lg">Get started in under 2 minutes. No credit card required.</p>
-              <div className="flex justify-center mt-6">
-                <button onClick={() => navigate('/register')} className="px-10 py-5 rounded-2xl bg-white text-black text-sm font-black hover:bg-slate-200 transition-all hover:scale-[1.05] shadow-2xl shadow-white/10 flex items-center gap-2">
-                  Create Free Account <ArrowRight size={16} />
-                </button>
-              </div>
-            </div>
-          </div>
+        {/* ── CTA ── */}
+        <section style={{ padding: "80px 24px 100px", position: "relative", zIndex: 2 }}>
+          <motion.div initial={{ opacity: 0, scale: 0.97 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} style={{ maxWidth: 780, margin: "0 auto", textAlign: "center", background: "linear-gradient(135deg, rgba(0,30,60,0.8) 0%, rgba(20,5,50,0.8) 100%)", border: "1px solid rgba(0,212,255,0.2)", borderRadius: 24, padding: "64px 48px", backdropFilter: "blur(20px)", boxShadow: "0 0 80px rgba(0,212,255,0.08)" }}>
+            <h2 style={{ fontSize: "clamp(24px, 3.5vw, 40px)", fontWeight: 800, marginBottom: 16, lineHeight: 1.15 }}>Your first line of defense<br /><span style={{ color: "#00d4ff" }}>starts here</span></h2>
+            <p style={{ fontSize: 16, color: "rgba(140,170,200,0.75)", marginBottom: 36 }}>Join 500+ enterprise security teams using AegisCore to stay ahead of adversaries — not chase them.</p>
+            <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.97 }} onClick={() => navigate("/register")} style={{ padding: "15px 40px", background: "linear-gradient(135deg, #0891b2 0%, #7c3aed 100%)", border: "none", color: "#fff", fontSize: 16, fontWeight: 700, borderRadius: 12, boxShadow: "0 0 40px rgba(0,212,255,0.3)" }}>Create Free Account →</motion.button>
+          </motion.div>
         </section>
 
-        {/* FOOTER */}
-        <footer className="py-10 text-center border-t border-white/5 mt-10">
-          <p className="text-sm text-gray-500 font-medium">
-            © 2026 NexGen SIEM · AI-Powered Threat Detection & Response
-          </p>
+        {/* ── FOOTER ── */}
+        <footer style={{ borderTop: "1px solid rgba(0,212,255,0.1)", padding: "32px 48px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, position: "relative", zIndex: 2 }}>
+          <span style={{ fontSize: 13, fontFamily: "'JetBrains Mono', monospace", color: "rgba(80,110,140,0.6)" }}>© 2026 AEGISCORE · AI-POWERED THREAT DETECTION</span>
+          <div style={{ display: "flex", gap: 24 }}>
+            {["Privacy", "Terms", "Security", "Docs"].map(l => <span key={l} style={{ fontSize: 13, color: "rgba(100,140,180,0.5)", cursor: "pointer", fontFamily: "'JetBrains Mono', monospace" }}>{l}</span>)}
+          </div>
         </footer>
       </div>
-    </div>
+    </>
   );
 }

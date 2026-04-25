@@ -272,9 +272,9 @@ export default function ReportsPage() {
         lastUpdated={lastUpdated}
       />
 
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="flex-1 overflow-y-auto p-6 space-y-6">
         {/* Action bar */}
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center justify-between">
           <div className="text-sm" style={{ color: 'var(--text-muted)' }}>
             {reports.length} report{reports.length !== 1 ? 's' : ''} available
           </div>

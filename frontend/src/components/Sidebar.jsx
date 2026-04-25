@@ -41,8 +41,8 @@ export default function Sidebar({ wsConnected }) {
             <Shield size={20} color="white" />
           </div>
           <div className="flex flex-col">
-             <span className="font-black text-lg tracking-tight leading-none text-white uppercase">NexGen</span>
-             <span className="font-bold text-[10px] tracking-[0.3em] text-blue-400 uppercase">SIEM CORE</span>
+             <span className="font-black text-lg tracking-tight leading-none text-white uppercase">Aegis</span>
+             <span className="font-bold text-[10px] tracking-[0.3em] text-blue-400 uppercase">Defense Core</span>
           </div>
         </div>
         <div className="mt-4 px-3 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.05] flex items-center justify-between">

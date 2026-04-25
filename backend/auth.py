@@ -113,6 +113,24 @@ async def seed_default_users():
             "is_active": True,
             "is_verified": True,
             "org_name": "NexGen SIEM",
+        },
+        {
+            "email": "buharshi80@gmail.com",
+            "password": hash_password("Harshi@123"),
+            "name": "Harshi Analyst",
+            "role": "analyst",
+            "is_active": True,
+            "is_verified": True,
+            "org_name": "Professional SOC",
+        },
+        {
+            "email": "dhanyah0614@gmail.com",
+            "password": hash_password("Dhanya@123456"),
+            "name": "Dhanya Admin",
+            "role": "admin",
+            "is_active": True,
+            "is_verified": True,
+            "org_name": "Professional SOC",
         }
     ]
 

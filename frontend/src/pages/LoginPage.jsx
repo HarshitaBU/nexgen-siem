@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
 import { Shield, Lock, Mail, Eye, EyeOff, AlertCircle, ArrowLeft } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -36,45 +37,47 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden"
-      style={{ background: '#0a0e1a' }}>
-
+    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-[var(--bg-primary)] font-['Inter']">
+      
       {/* Background grid */}
-      <div className="absolute inset-0 opacity-[0.03]"
+      <div className="absolute inset-0 opacity-[0.05]"
         style={{
-          backgroundImage: 'linear-gradient(rgba(59,130,246,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(59,130,246,0.5) 1px, transparent 1px)',
+          backgroundImage: 'linear-gradient(var(--accent-blue) 1px, transparent 1px), linear-gradient(90deg, var(--accent-blue) 1px, transparent 1px)',
           backgroundSize: '40px 40px',
         }} />
 
       {/* Glow blobs */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full opacity-10"
-        style={{ background: 'radial-gradient(circle, #3b82f6, transparent)', filter: 'blur(60px)' }} />
-      <div className="absolute bottom-1/4 right-1/4 w-64 h-64 rounded-full opacity-10"
-        style={{ background: 'radial-gradient(circle, #8b5cf6, transparent)', filter: 'blur(60px)' }} />
+      <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full opacity-20"
+        style={{ background: 'radial-gradient(circle, var(--accent-blue), transparent)', filter: 'blur(80px)' }} />
+      <div className="absolute bottom-1/4 right-1/4 w-64 h-64 rounded-full opacity-20"
+        style={{ background: 'radial-gradient(circle, var(--accent-purple), transparent)', filter: 'blur(80px)' }} />
 
-      <div className="relative z-10 w-full max-w-md p-8">
+      <motion.div 
+        initial={{ opacity: 0, y: 30 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: "easeOut" }}
+        className="relative z-10 w-full max-w-md p-8"
+      >
         {/* Back link */}
-        <button onClick={() => navigate('/')} className="flex items-center gap-1.5 text-xs font-semibold mb-6 transition-colors hover:text-blue-400"
-          style={{ color: '#64748b' }}>
+        <button onClick={() => navigate('/')} className="flex items-center gap-1.5 text-xs font-semibold mb-6 transition-colors hover:text-[var(--accent-blue)] text-[var(--text-muted)]">
           <ArrowLeft size={14} /> Back to Home
         </button>
 
         {/* Logo */}
         <div className="flex items-center justify-center gap-3 mb-8">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center"
-            style={{ background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)' }}>
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-gradient-to-br from-[#00d4ff] to-[#7c3aed] shadow-lg shadow-[#00d4ff]/20">
             <Shield size={24} color="white" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold" style={{ background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>NexGen SIEM</h1>
-            <p className="text-xs" style={{ color: '#64748b' }}>AI-Powered Security Platform</p>
+            <h1 className="text-2xl font-bold font-['Syne'] gradient-text">AegisCore</h1>
+            <p className="text-xs text-[var(--text-secondary)]">AI-Powered Security Platform</p>
           </div>
         </div>
 
         {/* Card */}
-        <div className="rounded-2xl p-8" style={{ background: 'rgba(15,23,42,0.8)', border: '1px solid rgba(148,163,184,0.1)', backdropFilter: 'blur(12px)' }}>
-          <h2 className="text-lg font-semibold mb-1" style={{ color: '#e2e8f0' }}>Sign In</h2>
-          <p className="text-sm mb-6" style={{ color: '#64748b' }}>Authenticate to access the security dashboard</p>
+        <div className="glass-bright rounded-2xl p-8 shadow-2xl shadow-black/50">
+          <h2 className="text-lg font-bold mb-1 text-[var(--text-primary)] font-['Syne']">Sign In</h2>
+          <p className="text-sm mb-6 text-[var(--text-secondary)]">Authenticate to access the security dashboard</p>
 
           {error && (
             <div className="flex items-center gap-2 mb-4 p-3 rounded-lg"
@@ -117,8 +120,8 @@ export default function LoginPage() {
             </div>
 
             <button id="login-submit" type="submit" disabled={loading}
-              className="btn w-full justify-center mt-2 py-3 rounded-xl text-sm font-bold transition-all hover:scale-[1.02]"
-              style={{ background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', color: 'white', opacity: loading ? 0.7 : 1 }}>
+              className="btn-primary w-full justify-center mt-4 py-3 rounded-xl text-sm font-bold transition-all hover:scale-[1.02]"
+              style={{ opacity: loading ? 0.7 : 1 }}>
               {loading ? (
                 <span className="flex items-center gap-2">
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -130,21 +133,21 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <p className="text-sm text-center mt-6" style={{ color: '#64748b' }}>
+          <p className="text-sm text-center mt-6 text-[var(--text-muted)]">
             Don't have an account?{' '}
-            <Link to="/register" className="font-semibold hover:underline" style={{ color: '#3b82f6' }}>Create Account</Link>
+            <Link to="/register" className="font-semibold text-[var(--accent-blue)] hover:underline">Create Account</Link>
           </p>
 
           {/* Demo hints */}
-          <div className="mt-5 p-3 rounded-lg" style={{ background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.15)' }}>
-            <p className="text-xs font-semibold mb-2" style={{ color: '#3b82f6' }}>Demo Credentials (no OTP required)</p>
-            <div className="text-xs space-y-1" style={{ color: '#64748b' }}>
-              <div>Admin: <span style={{ color: '#94a3b8' }}>admin@siem.local / Admin@123</span></div>
-              <div>Analyst: <span style={{ color: '#94a3b8' }}>analyst@siem.local / Analyst@123</span></div>
+          <div className="mt-6 p-4 rounded-xl border border-[var(--border-bright)] bg-[var(--bg-secondary)]/50 backdrop-blur-sm">
+            <p className="text-xs font-bold mb-2 text-[var(--accent-blue)] font-['JetBrains_Mono']">Demo Credentials</p>
+            <div className="text-[11px] space-y-1 text-[var(--text-secondary)] font-['JetBrains_Mono']">
+              <div>Admin: <span className="text-[var(--text-primary)]">admin@siem.local / Admin@123</span></div>
+              <div>Analyst: <span className="text-[var(--text-primary)]">analyst@siem.local / Analyst@123</span></div>
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

@@ -268,7 +268,7 @@ export default function AttackGraphPage() {
         lastUpdated={lastUpdated}
       />
 
-      <div className="flex-1 overflow-y-auto p-6 space-y-4">
+      <div className="flex-1 overflow-y-auto p-6 space-y-6">
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
@@ -289,7 +289,7 @@ export default function AttackGraphPage() {
         </div>
 
         {/* Graph + legend */}
-        <div className="flex gap-4">
+        <div className="flex gap-6">
           {/* Canvas */}
           <div ref={containerRef} className="glass rounded-xl flex-1 overflow-hidden"
             style={{ border: '1px solid var(--border)', minHeight: 500 }}>

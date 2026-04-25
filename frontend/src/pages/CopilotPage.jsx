@@ -59,9 +59,17 @@ function ActionButton({ action, onApply }) {
   );
 }
 
+function getConfidenceBorderColor(confidence) {
+  if (!confidence || confidence <= 0) return 'var(--border)';
+  if (confidence >= 0.8) return 'rgba(16,185,129,0.3)';   // green - high confidence
+  if (confidence >= 0.5) return 'rgba(245,158,11,0.3)';   // yellow - medium
+  return 'rgba(239,68,68,0.3)';                            // red - low
+}
+
 function ChatMessage({ msg, onApplyAction }) {
   const isUser = msg.role === 'user';
   const isError = msg.isError;
+  const borderColor = !isUser && !isError ? getConfidenceBorderColor(msg.confidence) : undefined;
 
   return (
     <div className={`flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
@@ -73,7 +81,7 @@ function ChatMessage({ msg, onApplyAction }) {
         {isUser ? <User size={15} color="white" /> : isError ? <XCircle size={15} color="white" /> : <Bot size={15} color="white" />}
       </div>
 
-      <div className={isUser ? 'chat-bubble-user' : 'chat-bubble-ai'} style={{ maxWidth: '85%' }}>
+      <div className={isUser ? 'chat-bubble-user' : 'chat-bubble-ai'} style={{ maxWidth: '85%', borderLeftColor: borderColor, borderLeftWidth: borderColor ? '3px' : undefined }}>
         <div className="flex items-center gap-2 mb-2">
           <span className="text-xs font-bold" style={{ color: isUser ? 'var(--accent-blue)' : isError ? '#ef4444' : '#8b5cf6' }}>
             {isUser ? 'You' : isError ? 'Error' : 'Gemini AI'}
@@ -339,53 +347,57 @@ export default function CopilotPage() {
         {/* Chat area */}
         <div className="flex flex-col flex-1 overflow-hidden">
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-5">
-            {messages.map((msg, i) => (
-              <ChatMessage key={i} msg={msg} onApplyAction={handleApplyAction} />
-            ))}
-            {loading && (
-              <div className="flex gap-3">
-                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-purple-500 to-cyan-500 flex items-center justify-center flex-shrink-0 shadow-sm">
-                  <Bot size={15} color="white" />
+          <div className="flex-1 overflow-y-auto px-6 py-4">
+            <div className="max-w-3xl mx-auto space-y-6">
+              {messages.map((msg, i) => (
+                <ChatMessage key={i} msg={msg} onApplyAction={handleApplyAction} />
+              ))}
+              {loading && (
+                <div className="flex gap-3">
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-purple-500 to-cyan-500 flex items-center justify-center flex-shrink-0 shadow-sm">
+                    <Bot size={15} color="white" />
+                  </div>
+                  <div className="chat-bubble-ai"><TypingIndicator /></div>
                 </div>
-                <div className="chat-bubble-ai"><TypingIndicator /></div>
-              </div>
-            )}
-            <div ref={bottomRef} />
+              )}
+              <div ref={bottomRef} />
+            </div>
           </div>
 
           {/* Input */}
-          <div className="p-4" style={{ borderTop: '1px solid var(--border)', background: 'var(--bg-secondary)' }}>
-            <div className="flex gap-3 items-end">
-              <div className="flex-1 relative">
-                <textarea
-                  id="copilot-input"
-                  ref={inputRef}
-                  className="siem-input w-full resize-none"
-                  style={{ minHeight: '48px', maxHeight: '120px', paddingRight: '12px', lineHeight: '1.5' }}
-                  placeholder="Ask about threats, incidents, or what actions to take…"
-                  value={input}
-                  onChange={e => setInput(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  rows={1}
-                />
+          <div className="px-6 py-4" style={{ borderTop: '1px solid var(--border)', background: 'var(--bg-secondary)' }}>
+            <div className="max-w-3xl mx-auto">
+              <div className="flex items-center gap-3 w-full">
+                <div className="flex-1 relative">
+                  <textarea
+                    id="copilot-input"
+                    ref={inputRef}
+                    className="siem-input w-full resize-none"
+                    style={{ minHeight: '48px', maxHeight: '120px', paddingRight: '12px', lineHeight: '1.5' }}
+                    placeholder="Ask about threats, incidents, or what actions to take…"
+                    value={input}
+                    onChange={e => setInput(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    rows={1}
+                  />
+                </div>
+                <button id="btn-copilot-send" className="btn btn-primary flex-shrink-0"
+                  style={{ padding: '12px 16px' }}
+                  onClick={() => sendMessage()} disabled={loading || !input.trim()}>
+                  {loading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Send size={16} />}
+                </button>
+                <button className="btn btn-ghost flex-shrink-0"
+                  style={{ padding: '12px' }}
+                  onClick={clearChat} title="Clear conversation">
+                  <RotateCcw size={16} />
+                </button>
               </div>
-              <button id="btn-copilot-send" className="btn btn-primary flex-shrink-0"
-                style={{ padding: '12px 16px', alignSelf: 'flex-end' }}
-                onClick={() => sendMessage()} disabled={loading || !input.trim()}>
-                {loading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Send size={16} />}
-              </button>
-              <button className="btn btn-ghost flex-shrink-0"
-                style={{ padding: '12px', alignSelf: 'flex-end' }}
-                onClick={clearChat} title="Clear conversation">
-                <RotateCcw size={16} />
-              </button>
-            </div>
-            <div className="flex items-center justify-between mt-2">
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Enter to send · Shift+Enter for new line</p>
-              <div className="flex items-center gap-1.5">
-                <Sparkles size={10} style={{ color: '#8b5cf6' }} />
-                <span className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>Powered by Gemini</span>
+              <div className="flex items-center justify-between mt-2">
+                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Enter to send · Shift+Enter for new line</p>
+                <div className="flex items-center gap-1.5">
+                  <Sparkles size={10} style={{ color: '#8b5cf6' }} />
+                  <span className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>Powered by Gemini</span>
+                </div>
               </div>
             </div>
           </div>

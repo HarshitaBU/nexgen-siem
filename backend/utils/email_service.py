@@ -3,6 +3,7 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime
 import os
+import time
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
@@ -38,12 +39,28 @@ def send_email(subject, body, to_email):
         print("Email sent successfully")
         return True
     except Exception as e:
-        # Error logging without exposing password
-        print(f"Email failed to send. Error: {str(e)}")
+        error_msg = str(e)
+        if "5.4.5" in error_msg or "Daily user sending limit exceeded" in error_msg:
+            print("⚠️ ALERT: Gmail Daily Sending Limit Exceeded. Messages are being queued but cannot be delivered by Google right now.")
+        else:
+            # Error logging without exposing password
+            print(f"❌ Email failed to send. Error: {error_msg}")
         return False
 
-def trigger_alert_email(alert_doc: dict):
-    """Trigger email ONLY if severity is HIGH/CRITICAL"""
+LAST_ALERT_TIME = 0
+ALERT_COOLDOWN_SECONDS = 60 # Reduced to 1 minute for live testing and visibility
+
+def trigger_alert_email(alert_doc: dict, to_emails: list = None):
+    """Trigger email ONLY if severity is HIGH/CRITICAL (with rate limiting)"""
+    global LAST_ALERT_TIME
+    
+    current_time = time.time()
+    if current_time - LAST_ALERT_TIME < ALERT_COOLDOWN_SECONDS:
+        # Silently drop to prevent console spam and Gmail quota exhaustion during simulated attacks
+        return
+        
+    LAST_ALERT_TIME = current_time
+
     severity = str(alert_doc.get("severity", "")).lower()
     
     if severity in ["high", "critical"]:
@@ -61,9 +78,13 @@ Timestamp: {time_now}
 Message: This IP has been automatically blocked due to high risk activity.
 """
         
-        # As per request: Use SMTP_EMAIL as both sender and receiver
-        if SMTP_EMAIL:
-            send_email(subject, body, SMTP_EMAIL)
+        # Determine recipients: use provided list, or fallback to SMTP_EMAIL
+        recipients = to_emails if to_emails else []
+        if not recipients and SMTP_EMAIL:
+            recipients = [SMTP_EMAIL]
+
+        for email in recipients:
+            send_email(subject, body, email)
     else:
         # No email sent for low/medium
         pass

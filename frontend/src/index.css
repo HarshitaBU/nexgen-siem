@@ -3,22 +3,22 @@
 
 
 :root {
-  --bg-primary: #080c14;
-  --bg-secondary: #0d1421;
-  --bg-card: #111827;
-  --bg-card-hover: #1a2535;
-  --border: #1e2d42;
-  --border-bright: #2a3f5a;
-  --accent-blue: #3b82f6;
+  --bg-primary: #040e1e;
+  --bg-secondary: #0a1326;
+  --bg-card: #081122;
+  --bg-card-hover: #0c1a32;
+  --border: rgba(0, 212, 255, 0.12);
+  --border-bright: rgba(0, 212, 255, 0.25);
+  --accent-blue: #00d4ff;
   --accent-cyan: #06b6d4;
-  --accent-purple: #8b5cf6;
+  --accent-purple: #7c3aed;
   --accent-green: #10b981;
   --accent-red: #ef4444;
   --accent-orange: #f59e0b;
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #475569;
-  --glow-blue: rgba(59, 130, 246, 0.15);
+  --text-primary: #e6f0ff;
+  --text-secondary: #8caac8;
+  --text-muted: #506e8c;
+  --glow-blue: rgba(0, 212, 255, 0.15);
   --glow-red: rgba(239, 68, 68, 0.15);
   --glow-green: rgba(16, 185, 129, 0.12);
 }
@@ -45,14 +45,14 @@ body {
 
 /* Glass card */
 .glass {
-  background: rgba(17, 24, 39, 0.8);
-  backdrop-filter: blur(12px);
+  background: rgba(4, 14, 30, 0.7);
+  backdrop-filter: blur(16px);
   border: 1px solid var(--border);
 }
 
 .glass-bright {
-  background: rgba(26, 37, 53, 0.9);
-  backdrop-filter: blur(16px);
+  background: rgba(10, 19, 38, 0.85);
+  backdrop-filter: blur(20px);
   border: 1px solid var(--border-bright);
 }
 
@@ -111,7 +111,7 @@ body {
 
 /* Gradient text */
 .gradient-text {
-  background: linear-gradient(135deg, #3b82f6, #8b5cf6, #06b6d4);
+  background: linear-gradient(135deg, #00d4ff, #7c3aed, #06b6d4);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -199,10 +199,10 @@ body {
   outline: none;
 }
 .btn-primary {
-  background: linear-gradient(135deg, #3b82f6, #6366f1);
+  background: linear-gradient(135deg, #00d4ff, #7c3aed);
   color: white;
 }
-.btn-primary:hover { opacity: 0.9; transform: translateY(-1px); box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4); }
+.btn-primary:hover { opacity: 0.9; transform: translateY(-1px); box-shadow: 0 4px 15px rgba(0, 212, 255, 0.4); }
 .btn-ghost {
   background: transparent;
   color: var(--text-secondary);

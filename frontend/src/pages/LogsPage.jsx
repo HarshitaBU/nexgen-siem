@@ -158,7 +158,7 @@ export default function LogsPage() {
 
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
         {/* Analytics Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="glass rounded-xl p-4 h-64" style={{ border: '1px solid var(--border)' }}>
             <h3 className="text-xs font-bold mb-4 flex items-center gap-2" style={{ color: 'var(--text-muted)' }}>
               <Shield size={14} /> EVENT TYPE DISTRIBUTION
